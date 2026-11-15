@@ -91,12 +91,12 @@ export default function ClassesScreen() {
   const insets = useSafeAreaInsets();
   const today = useMemo(() => new Date(), []);
   const [dateIdx, setDateIdx] = useState(0);
-  const dateScrollRef = useRef<ScrollView>(null);
+  const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [tab, setTab] = useState(t.classTabs[0]);
   const [activeInstructor, setActiveInstructor] = useState<string | null>(null);
   const [staffNames, setStaffNames] = useState<string[]>([]);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const sectionOffsets = useRef<number[]>([]);
   const isProgrammaticScroll = useRef(false);
   const activeIdxRef = useRef(0);

@@ -6,6 +6,7 @@ import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { useMyBookings, type MyBooking } from '@/src/hooks/useMyBookings';
 import { supabase } from '@/src/lib/supabase';
+import { useBalance, isRefundable } from '@/src/hooks/useBalance';
 
 function formatDateTime(date: Date): string {
   return date.toLocaleString('he-IL', {
@@ -52,14 +53,21 @@ export default function BookingsScreen() {
   const router = useRouter();
   const { t } = useLocale();
   const { data: bookings, loading, error, refetch } = useMyBookings();
+  const { data: balance } = useBalance();
 
   useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
   async function handleCancel(booking: MyBooking) {
     const confirmed = await new Promise<boolean>((resolve) => {
+      // Tell the client up front whether the lesson credit comes back
+      const consequence = booking.status === 'waitlist'
+        ? t.cancelWaitlist
+        : isRefundable(booking.scheduledAt, balance.cancelCutoffHours)
+          ? t.cancelRefund
+          : t.cancelForfeit(balance.cancelCutoffHours);
       Alert.alert(
-        'Cancel Booking',
-        `Cancel ${booking.title}?`,
+        t.cancelBookingTitle,
+        `${booking.title}\n\n${consequence}`,
         [
           { text: 'No',  style: 'cancel',      onPress: () => resolve(false) },
           { text: 'Yes', style: 'destructive', onPress: () => resolve(true)  },

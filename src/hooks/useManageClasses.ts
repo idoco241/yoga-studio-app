@@ -28,7 +28,7 @@ export function useManageClasses() {
     setError(null);
 
     const start = new Date();
-    start.setDate(start.getDate() - 7); // include last 7 days so ended classes show for payment review
+    start.setDate(start.getDate() - 7); // include last 7 days so attendance can still be marked after class
     start.setHours(0, 0, 0, 0);
     const end = new Date();
     end.setDate(end.getDate() + 14);

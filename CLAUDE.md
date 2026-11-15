@@ -238,7 +238,8 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 | 5 — Booking flow | `feature/bookings` | Merged to master |
 | 6 — Instructor & owner views | `feature/staff-views` | Merged to master |
 | 7 — Post-lesson payment flow | `feature/payments` | Merged, then **removed** by Step 8 |
-| 8 — Prepaid passes & credits | `feature/passes-credits` | Awaiting merge approval |
+| 8 — Prepaid passes & credits | `feature/passes-credits` | Merged to master |
+| 9 — Expo SDK 54 → 58 upgrade | `chore/expo-sdk-58` | Merged to master |
 
 **Step 3 details:** Login (`app/(auth)/login.tsx`) + signup (`app/(auth)/signup.tsx`) screens; `AuthProvider` in `src/lib/auth.tsx`; session-aware redirect in `app/index.tsx`; splash waits for both fonts + auth (`RootLayoutInner` pattern in `app/_layout.tsx`); profile tab wired to real auth data with sign-out.
 
@@ -275,10 +276,10 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 - `src/hooks/useBalance.ts` — `useBalance()` plus `balanceLabel`, `hasActivePass`, `isRefundable` helpers
 - `src/hooks/usePasses.ts` — `usePassProducts`, `useClientPasses`, `useLedger`
 - `src/components/BalanceCard.tsx` (Home + Profile, clients only), `src/components/PassRow.tsx`
-- `app/passes/index.tsx` — my passes + catalog; Buy goes through the `startCheckout` placeholder
+- `app/(tabs)/passes.tsx` — Passes tab (clients only): my passes + catalog; Buy goes through the `startCheckout` placeholder
 - `app/class/[id].tsx` — shows what booking costs, "Buy a Pass" when there is no usable pass, cancel confirm states whether the lesson is returned
 - `app/clients/index.tsx` + `app/clients/[id].tsx` — staff client list with balances; owner-only "Add Pass"; ledger history
-- `app/(tabs)/manage.tsx` — people icon opens Clients; cancelling a class calls `cancel_class`
+- `app/(tabs)/manage.tsx` — "Clients & Passes" row opens Clients; cancelling a class calls `cancel_class`
 
 ### Not done yet
 

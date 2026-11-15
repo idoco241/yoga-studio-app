@@ -70,14 +70,12 @@ function ClassManageCard({
   onRoster,
   onEdit,
   onCancel,
-  onPaymentReview,
 }: {
   cls: ManagedClass;
   colorIdx: number;
   onRoster: () => void;
   onEdit: () => void;
   onCancel: () => void;
-  onPaymentReview: () => void;
 }) {
   const past = isPastClass(cls);
   return (
@@ -118,12 +116,6 @@ function ClassManageCard({
           <Text style={styles.rosterBtnText}>Roster</Text>
           <Icon name="chevron-right" size={14} color={colors.primary} />
         </TouchableOpacity>
-        {past && (
-          <TouchableOpacity style={styles.paymentBtn} onPress={onPaymentReview}>
-            <Icon name="cash" size={14} color="#fff" />
-            <Text style={styles.paymentBtnText}>Payment</Text>
-          </TouchableOpacity>
-        )}
       </View>
     </Card>
   );
@@ -178,7 +170,8 @@ export default function ManageScreen() {
     );
     if (!confirmed) return;
     setCancelling(cls.id);
-    const { error: err } = await supabase.from('classes').delete().eq('id', cls.id);
+    // cancel_class refunds every confirmed attendee before removing the class
+    const { error: err } = await supabase.rpc('cancel_class', { p_class_id: cls.id });
     setCancelling(null);
     if (err) { Alert.alert('Error', err.message); return; }
     refetch();
@@ -188,9 +181,14 @@ export default function ManageScreen() {
     <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>{t.manageTitle}</Text>
-        <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/class/new' as any)}>
-          <Icon name="add" size={22} color={colors.primary} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/clients' as any)}>
+            <Icon name="users" size={20} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/class/new' as any)}>
+            <Icon name="add" size={22} color={colors.primary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Instructor filter bar — always visible once data loads */}
@@ -262,7 +260,6 @@ export default function ManageScreen() {
                   onRoster={() => router.push(`/roster/${cls.id}` as any)}
                   onEdit={() => router.push(`/class/edit/${cls.id}` as any)}
                   onCancel={() => handleCancel(cls)}
-                  onPaymentReview={() => router.push(`/payment-review/${cls.id}` as any)}
                 />
               </View>
             ))}
@@ -285,6 +282,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: { fontFamily: fonts.serif, fontSize: fontSize['3xl'], color: colors.fg, lineHeight: 36 },
+  headerActions: { flexDirection: 'row', gap: spacing[2] },
   addBtn: {
     width: 36, height: 36,
     borderRadius: radii.full,
@@ -367,14 +365,4 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rosterBtnText: { fontSize: fontSize.sm, fontFamily: fonts.sansMd, color: colors.primary },
-  paymentBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: colors.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radii.full,
-  },
-  paymentBtnText: { fontSize: 12, fontFamily: fonts.sansMd, color: '#fff' },
 });

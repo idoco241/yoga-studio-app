@@ -1,15 +1,20 @@
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Logo, PillButton, Card, Icon } from '@/src/components';
+import { Logo, PillButton, Card, Icon, BalanceCard } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { enData } from '@/src/data';
+import { useAuth } from '@/src/lib/auth';
+import { useBalance } from '@/src/hooks/useBalance';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useLocale();
   const { upcomingClasses } = enData;
+  const { profile } = useAuth();
+  const { data: balance, loading: balanceLoading } = useBalance();
+  const showBalance = profile?.role === 'client' && !balanceLoading;
 
   return (
     <ScrollView
@@ -44,6 +49,8 @@ export default function HomeScreen() {
       <PillButton size="lg" fullWidth onPress={() => router.push('/classes' as any)} style={styles.cta}>
         {t.bookClass}
       </PillButton>
+
+      {showBalance && <BalanceCard balance={balance} style={styles.balance} />}
 
       {/* This Week Card */}
       <Card style={styles.card}>
@@ -106,6 +113,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   cta: { marginTop: spacing[5], marginBottom: spacing[6] },
+  balance: { marginBottom: spacing[3] },
   card: { padding: spacing[4] },
   cardInner: { flexDirection: 'row', gap: spacing[4] },
   iconCircle: {

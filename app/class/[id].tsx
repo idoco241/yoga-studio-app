@@ -6,6 +6,7 @@ import { PillButton, Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { supabase } from '@/src/lib/supabase';
+import { useBalance, isRefundable } from '@/src/hooks/useBalance';
 
 interface ClassDetail {
   id: string;
@@ -43,6 +44,7 @@ export default function ClassDetailScreen() {
   const [cls, setCls] = useState<ClassDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
+  const { data: balance, loading: balanceLoading, refetch: refetchBalance } = useBalance();
 
   function applyRow(row: any) {
     setCls({
@@ -78,6 +80,12 @@ export default function ClassDetailScreen() {
     const { data, error } = await supabase.rpc('book_class', { p_class_id: cls.id });
     if (error) {
       setBooking(false);
+      // Balance on screen was stale (pass expired or used elsewhere) — send them to buy one
+      if (error.message.includes('no_credits')) {
+        refetchBalance();
+        router.push('/passes' as any);
+        return;
+      }
       Alert.alert('Error', error.message);
       return;
     }
@@ -91,10 +99,27 @@ export default function ClassDetailScreen() {
     setBooking(false);
     // Silent background refresh to get the real booking ID
     fetchClass();
+    refetchBalance();
   }
 
   async function handleCancel() {
     if (!cls?.myBookingId) return;
+
+    // Tell the client up front whether the lesson credit comes back
+    const consequence = cls.myBookingStatus === 'waitlist'
+      ? t.cancelWaitlist
+      : isRefundable(cls.scheduledAt, balance.cancelCutoffHours)
+        ? t.cancelRefund
+        : t.cancelForfeit(balance.cancelCutoffHours);
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Alert.alert(t.cancelBookingTitle, consequence, [
+        { text: 'No',  style: 'cancel',      onPress: () => resolve(false) },
+        { text: 'Yes', style: 'destructive', onPress: () => resolve(true)  },
+      ]);
+    });
+    if (!confirmed) return;
+
+    const wasConfirmed = cls.myBookingStatus === 'confirmed';
     setBooking(true);
     const { error } = await supabase.rpc('cancel_booking', { p_booking_id: cls.myBookingId });
     if (error) {
@@ -105,12 +130,13 @@ export default function ClassDetailScreen() {
     // Optimistic update
     setCls((prev) => prev ? {
       ...prev,
-      confirmedCount: Math.max(0, prev.confirmedCount - 1),
+      confirmedCount: wasConfirmed ? Math.max(0, prev.confirmedCount - 1) : prev.confirmedCount,
       myBookingStatus: null,
       myBookingId: null,
     } : null);
     setBooking(false);
     fetchClass();
+    refetchBalance();
   }
 
   if (loading) {
@@ -132,6 +158,11 @@ export default function ClassDetailScreen() {
   const isFull = cls.confirmedCount >= cls.maxCapacity;
   const alreadyBooked = cls.myBookingStatus === 'confirmed' || cls.myBookingStatus === 'waitlist';
   const categoryLabel = CATEGORY_LABEL[cls.category] ?? cls.category;
+
+  // What booking this class would cost. The server re-checks; this is for display.
+  const coveredByUnlimited = balance.unlimitedUntil !== null && balance.unlimitedUntil >= cls.scheduledAt;
+  const canPay = coveredByUnlimited || balance.credits > 0;
+  const hasStarted = cls.scheduledAt.getTime() <= Date.now();
 
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
@@ -193,16 +224,36 @@ export default function ClassDetailScreen() {
           </View>
         ) : null}
 
+        {/* Cost of booking — only relevant before the client has booked */}
+        {!alreadyBooked && !hasStarted && !balanceLoading ? (
+          <View style={styles.costRow}>
+            <Icon name="ticket-outline" size={16} color={canPay ? colors.primary : colors.fgMuted} />
+            <Text style={[styles.costText, !canPay && styles.costTextMuted]}>
+              {coveredByUnlimited
+                ? t.coveredByUnlimited
+                : canPay
+                  ? t.usesOneLesson(balance.credits)
+                  : t.needPassToBook}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.actions}>
-          {!alreadyBooked ? (
-            <PillButton
-              size="lg"
-              fullWidth
-              onPress={handleBook}
-              disabled={booking}
-            >
-              {booking ? 'Processing...' : isFull ? 'Join Waitlist' : t.book}
-            </PillButton>
+          {hasStarted ? null : !alreadyBooked ? (
+            canPay || balanceLoading ? (
+              <PillButton
+                size="lg"
+                fullWidth
+                onPress={handleBook}
+                disabled={booking || balanceLoading}
+              >
+                {booking ? 'Processing...' : isFull ? 'Join Waitlist' : t.book}
+              </PillButton>
+            ) : (
+              <PillButton size="lg" fullWidth onPress={() => router.push('/passes' as any)}>
+                {t.buyPass}
+              </PillButton>
+            )
           ) : (
             <PillButton
               size="lg"
@@ -305,6 +356,15 @@ const styles = StyleSheet.create({
     marginBottom: spacing[3],
   },
   bookedText: { fontSize: fontSize.sm, color: colors.fg, flex: 1 },
+
+  costRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    marginBottom: spacing[3],
+  },
+  costText: { fontSize: fontSize.sm, color: colors.fg, flex: 1 },
+  costTextMuted: { color: colors.fgMuted },
 
   actions: { gap: spacing[3] },
 });

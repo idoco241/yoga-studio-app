@@ -1,8 +1,9 @@
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
-import { Icon } from '@/src/components';
+import { Icon, BalanceCard } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { useAuth } from '@/src/lib/auth';
+import { useBalance } from '@/src/hooks/useBalance';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -25,6 +26,8 @@ export default function ProfileScreen() {
 
   const displayName = profile?.display_name || session?.user.email?.split('@')[0] || '';
   const email = session?.user.email || '';
+  const { data: balance, loading: balanceLoading } = useBalance();
+  const showBalance = profile?.role === 'client' && !balanceLoading;
 
   return (
     <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -42,6 +45,8 @@ export default function ProfileScreen() {
         <Text style={styles.userName}>{displayName}</Text>
         <Text style={styles.userEmail}>{email}</Text>
       </View>
+
+      {showBalance && <BalanceCard balance={balance} style={styles.balance} />}
 
       {/* Menu */}
       <View style={styles.menu}>
@@ -96,6 +101,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   userEmail: { fontSize: fontSize.sm, color: colors.fgMuted },
+  balance: { marginHorizontal: spacing[6], marginBottom: spacing[3] },
   menu: { paddingHorizontal: spacing[6] },
   menuRow: {
     flexDirection: 'row',

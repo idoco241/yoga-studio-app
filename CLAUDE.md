@@ -12,7 +12,7 @@ Core capabilities:
 - Class scheduling and management
 - Client registration and profile management
 - Lesson booking with waitlist support
-- Post-lesson payment handling via push notification flow
+- Prepaid passes: clients hold a credit balance and spend it to book
 
 ---
 
@@ -20,9 +20,9 @@ Core capabilities:
 
 | Role | Description | Key Permissions |
 |---|---|---|
-| **Owner (Admin)** | Studio owner | Full access to all scheduling, all client data, all payment management via Green Invoice |
-| **Instructor** | Second teacher | Manage ALL lesson scheduling, view all clients & bookings, mark attendance, view payment status — no Green Invoice access, paid separately outside the app |
-| **Client** | Studio member | Book classes, view own schedule, manage own profile, pay in-app when requested |
+| **Owner (Admin)** | Studio owner | Full access to all scheduling and client data; the only role that can grant passes or change the pass catalog and prices |
+| **Instructor** | Second teacher | Manage ALL lesson scheduling, view all clients, bookings and balances, mark attendance — cannot grant passes |
+| **Client** | Studio member | Hold passes, book classes with their balance, view own schedule, manage own profile |
 
 ---
 
@@ -32,57 +32,80 @@ Core capabilities:
 Create, edit, and cancel classes; support for recurring schedules; assign instructor per class.
 
 ### Client Management
-Client profiles, membership status, booking history, attendance records.
+Client profiles, pass balance, booking history, attendance records.
 
 ### Booking / Registration
 Clients book into classes; capacity limits; waitlist; attendance marking by instructor.
 
-### Payments (Phase 1 — post-lesson flow)
-1. When a lesson ends, the lesson's instructor receives a **push notification** that opens the app
-2. Instructor reviews the participant list and for each client selects:
-   - **Cash** — mark as paid in cash
-   - **No payment needed** — waive (complimentary, pass, etc.)
-   - **Send payment request** — client receives a push notification with an in-app payment link
-3. Clients who receive a payment request pay **in-app** via credit card, Apple Pay, Google Pay, or Bit — powered by the Green Invoice API
-4. In-app payment is only available for **owner-taught lessons** — the instructor is not connected to Green Invoice and is compensated separately
+### Passes & credits (prepaid)
+Payment happens **before** booking, never after a lesson.
+
+- Three kinds of pass, defined in `pass_products`: **single** lesson, **punch** card (X lessons), monthly **unlimited**. Each has its own `validity_days`, counted from the day it is granted.
+- Passes are studio-wide: valid for any class regardless of who teaches it.
+- **Booking** needs a pass that is still valid at the class start time. An unlimited pass is used first; otherwise the card that expires soonest loses one lesson.
+- **Waitlist**: joining needs a usable pass but costs nothing. The lesson is charged when the client is promoted; a waitlister with no usable pass at that moment is skipped.
+- **Cancelling** returns the lesson if done at least `studio_settings.cancel_cutoff_hours` (default 12) before the class starts; later cancellations forfeit it.
+- **Staff cancelling a class** returns the lesson to every confirmed attendee (`cancel_class`).
+- **Getting a pass**: for now the owner adds it from Manage → Clients (client paid outside the app). Every movement is recorded in `credit_ledger`.
+
+### Online payment — not built yet, do last
+The payment provider is **not chosen** (probably not Green Invoice). Expected MVP shape: pressing Buy opens the processor's hosted iframe page in a WebView, and the processor's IPN calls a Supabase Edge Function that updates the database. This is the last part of the app to be programmed — keep it as a placeholder and do not write provider-specific code before then.
+
+The seam is already in place:
+- `src/lib/checkout.ts` → `startCheckout(productId)` currently returns `{ available: false }`; the passes screen then shows a "pay at the studio" notice.
+- `pass_orders` table + `fulfill_pass_order(order_id, provider_ref)` (service-role only, idempotent) is what the IPN function will call to grant the pass.
 
 ---
 
 ## Backend Architecture
 
-### Dual-server setup
-
-**Supabase** (primary backend)
+**Supabase** is the only backend:
 - Authentication with row-level security (RLS) enforced per role
-- All application data (classes, bookings, payments, profiles)
-- Real-time subscriptions (live class updates)
-- Push notification triggers
-
-**Green Invoice / Morning API** (`https://www.greeninvoice.co.il/api-docs/`)
-- Invoices and receipts
-- In-app payment processing: credit card, Apple Pay, Google Pay, Bit
-- Owner-only integration — instructor has no access to this API
+- All application data (classes, bookings, passes, profiles)
+- All booking and credit logic lives in `SECURITY DEFINER` Postgres functions; clients have no direct write access to `bookings`, `client_passes`, `pass_orders` or `credit_ledger`
+- No Edge Functions are deployed in the repo at the moment (the old post-lesson ones were removed)
 
 ---
 
 ## Supabase Schema
 
-All 4 tables are live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
+Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 
 | Migration | What it does |
 |---|---|
-| `0001_initial_schema.sql` | Enums, `role_grants`, `profiles`, `classes`, `bookings`, `payments` + `handle_new_user` trigger |
+| `0001_initial_schema.sql` | Enums, `role_grants`, `profiles`, `classes`, `bookings`, (old) `payments` + `handle_new_user` trigger |
 | `0002_rls_policies.sql` | RLS enabled + `current_user_role()` helper + per-role policies on all tables |
 | `0003_seed_owner_and_instructor.sql` | Pre-seeds `idocohen241@gmail.com` (owner) + `shai12697@gmail.com` (instructor) in `role_grants` |
 | `0004_security_hardening.sql` | Fixes `search_path` on both DB functions; revokes EXECUTE from PUBLIC |
 | `0004_seed_sample_classes.sql` | Adds `category` column to `classes`; seeds 11 dev classes spread over next 7 days |
+| `0005_booking_functions.sql` | `get_classes_for_date`, `get_class_by_id`, first versions of `book_class` / `cancel_booking` |
+| `0006_fix_current_user_role_grant.sql` | Grant fix for `current_user_role()` |
+| `0007_staff_functions.sql` | `get_managed_classes`, `get_class_roster`, `mark_attendance` |
+| `0008_payments_push.sql` | `profiles.push_token` (still used) + post-lesson payment objects (dropped in 0009) |
+| `0009_passes_credits.sql` | Drops `payments` and the post-lesson flow; adds passes, orders, ledger, settings; rewrites `book_class` / `cancel_booking`; removes client direct writes on `bookings` |
 
 | Table | Key columns |
 |---|---|
-| `profiles` | extends `auth.users`; `role` (`owner` \| `instructor` \| `client`), `display_name`, `preferred_language` |
-| `classes` | `title`, `description`, `instructor_id`, `scheduled_at`, `duration_minutes`, `max_capacity`, `location` |
-| `bookings` | `class_id`, `client_id`, `status` (`confirmed` \| `waitlist` \| `cancelled`), `attended` (bool) |
-| `payments` | `booking_id`, `client_id`, `method` (`cash` \| `waived` \| `pending` \| `paid`), `green_invoice_id`, `amount`, `created_at` |
+| `profiles` | extends `auth.users`; `role` (`owner` \| `instructor` \| `client`), `display_name`, `preferred_language`, `push_token` |
+| `classes` | `title`, `description`, `category`, `instructor_id`, `scheduled_at`, `duration_minutes`, `max_capacity`, `location` |
+| `bookings` | `class_id`, `client_id`, `status` (`confirmed` \| `waitlist` \| `cancelled`), `attended`, `pass_id` (pass that paid; null on waitlist) |
+| `pass_products` | catalog: `name_he`, `name_en`, `kind` (`single` \| `punch` \| `unlimited`), `credits` (null = unlimited), `validity_days`, `price`, `active`, `sort_order` |
+| `client_passes` | `client_id`, `product_id`, `kind`, `credits_total`, `credits_remaining` (null = unlimited), `expires_at`, `source` (`purchase` \| `staff_grant`), `granted_by`, `order_id` |
+| `pass_orders` | online purchase attempts (unused until payment is built): `client_id`, `product_id`, `amount`, `status`, `provider`, `provider_ref`, `paid_at` |
+| `credit_ledger` | audit trail: `client_id`, `pass_id`, `booking_id`, `delta`, `reason`, `note`, `created_by` |
+| `studio_settings` | single row: `cancel_cutoff_hours` |
+
+| Function | Who | What |
+|---|---|---|
+| `book_class(class_id)` | any signed-in user | Locks the class, needs a usable pass (`no_credits` otherwise), confirms + charges or waitlists free |
+| `cancel_booking(booking_id)` | booking owner | Returns `refunded` / `forfeited` / `none`, then promotes from the waitlist |
+| `cancel_class(class_id)` | staff | Refunds confirmed attendees, deletes the class — always use this instead of deleting the row |
+| `owner_grant_pass(client_id, product_id)` | owner only | Adds a pass to a client |
+| `get_my_balance()` | any signed-in user | `credits`, `unlimited_until`, `next_expiry`, `cancel_cutoff_hours` |
+| `get_clients_overview()` | staff | Every client with their balance |
+| `fulfill_pass_order(order_id, provider_ref)` | service role | Marks an order paid and grants the pass (for the future IPN function) |
+
+Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`) are internal helpers with EXECUTE revoked from API roles.
 
 Role assignment: new sign-ups default to `client`. Pre-seeded roles are stored in `public.role_grants (email, role)` and applied automatically by the `handle_new_user` trigger on first sign-up.
 
@@ -194,9 +217,11 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 - `@react-native-async-storage/async-storage` v2.2.0 — session persistence (v3 is incompatible with Expo Go)
 - `@react-native-community/datetimepicker` — date/time picker used in create-class form
 
+- `expo-notifications` — push token is registered on login (`src/lib/auth.tsx`); no notifications are sent yet
+- `react-native-webview` — kept for the future payment checkout
+
 **Planned:**
-- `expo-notifications` — push notifications for payment flow
-- Green Invoice API calls via Supabase Edge Function (never on device)
+- Payment provider integration (see "Online payment" above) — last step
 
 ---
 
@@ -211,7 +236,9 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 | 3 — Auth flow | `feature/auth` | Merged to master |
 | 4 — Wire Classes screen | `feature/classes-live` | Merged to master |
 | 5 — Booking flow | `feature/bookings` | Merged to master |
-| 6 — Instructor & owner views | `feature/staff-views` | In progress |
+| 6 — Instructor & owner views | `feature/staff-views` | Merged to master |
+| 7 — Post-lesson payment flow | `feature/payments` | Merged, then **removed** by Step 8 |
+| 8 — Prepaid passes & credits | `feature/passes-credits` | Awaiting merge approval |
 
 **Step 3 details:** Login (`app/(auth)/login.tsx`) + signup (`app/(auth)/signup.tsx`) screens; `AuthProvider` in `src/lib/auth.tsx`; session-aware redirect in `app/index.tsx`; splash waits for both fonts + auth (`RootLayoutInner` pattern in `app/_layout.tsx`); profile tab wired to real auth data with sign-out.
 
@@ -239,39 +266,24 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 - `app/class/new.tsx` — create-class form (title, category, date/time, duration, capacity, location); sets `instructor_id = auth.uid()`
 - `supabase/migrations/0007_staff_functions.sql` — `get_managed_classes`, `get_class_roster`, `mark_attendance`
 - Both owner and instructor can see all classes, create classes, and view/mark rosters
-- Payment flow distinction (Step 7): notification goes to whoever's `instructor_id` is on the finished class
 
-### Next — Step 7: Push notifications + post-lesson payment flow (`feature/payments`)
+### Completed — Step 8: Prepaid passes & credits (`feature/passes-credits`)
 
-**Goal:** When a class ends, the instructor who taught it receives a push notification that opens a per-client payment-action screen. Clients whose lessons are marked for payment get their own notification with an in-app payment link.
+Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review screen, per-booking payment link) with prepaid passes.
 
-**Sub-tasks:**
+- `supabase/migrations/0009_passes_credits.sql` — schema + all credit logic (see Supabase Schema)
+- `src/hooks/useBalance.ts` — `useBalance()` plus `balanceLabel`, `hasActivePass`, `isRefundable` helpers
+- `src/hooks/usePasses.ts` — `usePassProducts`, `useClientPasses`, `useLedger`
+- `src/components/BalanceCard.tsx` (Home + Profile, clients only), `src/components/PassRow.tsx`
+- `app/passes/index.tsx` — my passes + catalog; Buy goes through the `startCheckout` placeholder
+- `app/class/[id].tsx` — shows what booking costs, "Buy a Pass" when there is no usable pass, cancel confirm states whether the lesson is returned
+- `app/clients/index.tsx` + `app/clients/[id].tsx` — staff client list with balances; owner-only "Add Pass"; ledger history
+- `app/(tabs)/manage.tsx` — people icon opens Clients; cancelling a class calls `cancel_class`
 
-1. **`expo-notifications` setup**
-   - Install `expo-notifications`; request permission on login
-   - Store device push token in `profiles.push_token` (migration `0008_push_tokens.sql`)
-   - Register/update token each time the user logs in
+### Not done yet
 
-2. **Trigger: lesson-end detection**
-   - Supabase Edge Function (`functions/notify-lesson-end/index.ts`) on a pg_cron job: every 5 min, find classes whose `scheduled_at + duration_minutes` is in the past and that haven't yet had payments processed
-   - Send push to the class's `instructor_id` → deep-link to `/payment-review/[classId]`
-
-3. **Instructor payment-review screen** (`app/payment-review/[classId].tsx`)
-   - Lists all confirmed attendees (reuses `get_class_roster`)
-   - Per client, three action buttons: **Cash** / **Waived** / **Send payment request**
-   - Cash/Waived → insert `payments` row with matching `method`
-   - "Send payment request" → insert `payments` row with `method = 'pending'` + send push to client → deep-link to `/pay/[bookingId]`
-
-4. **Client payment screen** (`app/pay/[bookingId].tsx`)
-   - Owner-taught lessons: embed Green Invoice payment page in a WebView
-   - Instructor-taught lessons: show "your instructor will collect payment separately"
-   - On successful payment: Green Invoice webhook → Edge Function → update `payments.method = 'paid'`
-
-5. **Green Invoice integration** (`src/lib/greenInvoice.ts` + Edge Function)
-   - Owner credentials stored as Supabase secrets (never on device)
-   - Edge Function creates a payment link via Green Invoice API and returns URL to client
-   - Webhook receiver updates `payments` row
-
-6. **Migration** `0008_push_tokens.sql` — add `push_token text` column to `profiles`
-
-After that: Step 8 (i18n polish — Hebrew translations audit, RTL check on all new screens, auto-detect device locale).
+- Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
+- In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)
+- Push to a client when promoted from the waitlist
+- Promoting waitlisters when staff raise a class's capacity in the edit screen
+- i18n polish — Hebrew translations audit, RTL check on all new screens, auto-detect device locale

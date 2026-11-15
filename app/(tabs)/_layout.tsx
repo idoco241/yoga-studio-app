@@ -71,6 +71,17 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="passes"
+        options={{
+          // Clients hold passes; staff manage them from Manage → Clients & Passes
+          href: isStaff ? null : undefined,
+          title: t.nav.passes,
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'ticket' : 'ticket-outline'} size={24} color={focused ? colors.primary : colors.fgMuted} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: t.nav.profile,

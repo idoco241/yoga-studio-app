@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Card, Icon, PillButton, PassRow } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
@@ -10,8 +9,6 @@ import { startCheckout } from '@/src/lib/checkout';
 import { useClientPasses, usePassProducts, type PassProduct } from '@/src/hooks/usePasses';
 
 export default function PassesScreen() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { t } = useLocale();
   const { session } = useAuth();
 
@@ -34,22 +31,14 @@ export default function PassesScreen() {
   }
 
   const loading = passesLoading || productsLoading;
-  const topPad = insets.top + spacing[4];
-  const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={{ paddingBottom: bottomPad }}
-      showsVerticalScrollIndicator={false}
-    >
-      <TouchableOpacity style={[styles.back, { paddingTop: topPad }]} onPress={() => router.back()}>
-        <Icon name="chevron-left" size={22} color={colors.fg} />
-        <Text style={styles.backLabel}>Back</Text>
-      </TouchableOpacity>
+    <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+      <View style={styles.header}>
+        <Text style={styles.title}>{t.passesTitle}</Text>
+      </View>
 
       <View style={styles.body}>
-        <Text style={styles.title}>{t.passesTitle}</Text>
 
         {loading && (
           <View style={styles.center}>
@@ -117,22 +106,19 @@ export default function PassesScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
-  back: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing[6],
-    paddingBottom: spacing[3],
+  header: {
+    padding: spacing[6],
+    paddingTop: 80,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  backLabel: { fontFamily: fonts.sans, fontSize: fontSize.sm, color: colors.fg },
-  body: { padding: spacing[6], paddingTop: spacing[2] },
   title: {
     fontFamily: fonts.serif,
     fontSize: fontSize['3xl'],
     color: colors.fg,
-    lineHeight: 40,
-    marginBottom: spacing[5],
+    lineHeight: 36,
   },
+  body: { padding: spacing[6] },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
   errorText: { fontSize: fontSize.sm, color: colors.fgMuted, marginBottom: spacing[3] },
 

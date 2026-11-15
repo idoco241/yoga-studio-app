@@ -44,6 +44,8 @@ export default function ClassDetailScreen() {
   const [cls, setCls] = useState<ClassDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
+  // Captured once: render must stay pure, and the server re-checks start time anyway
+  const [openedAt] = useState(() => Date.now());
   const { data: balance, loading: balanceLoading, refetch: refetchBalance } = useBalance();
 
   function applyRow(row: any) {
@@ -162,7 +164,7 @@ export default function ClassDetailScreen() {
   // What booking this class would cost. The server re-checks; this is for display.
   const coveredByUnlimited = balance.unlimitedUntil !== null && balance.unlimitedUntil >= cls.scheduledAt;
   const canPay = coveredByUnlimited || balance.credits > 0;
-  const hasStarted = cls.scheduledAt.getTime() <= Date.now();
+  const hasStarted = cls.scheduledAt.getTime() <= openedAt;
 
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];

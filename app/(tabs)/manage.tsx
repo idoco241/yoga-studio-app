@@ -181,15 +181,22 @@ export default function ManageScreen() {
     <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
         <Text style={styles.title}>{t.manageTitle}</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/clients' as any)}>
-            <Icon name="users" size={20} color={colors.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/class/new' as any)}>
-            <Icon name="add" size={22} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity style={styles.addBtn} onPress={() => router.push('/class/new' as any)}>
+          <Icon name="add" size={22} color={colors.primary} />
+        </TouchableOpacity>
       </View>
+
+      {/* Entry to client balances and pass granting */}
+      <TouchableOpacity style={styles.clientsRow} activeOpacity={0.7} onPress={() => router.push('/clients' as any)}>
+        <View style={styles.clientsIcon}>
+          <Icon name="ticket-outline" size={20} color={colors.primary} />
+        </View>
+        <View style={styles.clientsBody}>
+          <Text style={styles.clientsTitle}>{t.clientsAndPasses}</Text>
+          <Text style={styles.clientsSub}>{t.clientsAndPassesSub}</Text>
+        </View>
+        <Icon name="chevron-right" size={18} color={colors.fgMuted} />
+      </TouchableOpacity>
 
       {/* Instructor filter bar — always visible once data loads */}
       {!loading && instructorNames.length > 0 && (
@@ -282,7 +289,26 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   title: { fontFamily: fonts.serif, fontSize: fontSize['3xl'], color: colors.fg, lineHeight: 36 },
-  headerActions: { flexDirection: 'row', gap: spacing[2] },
+  clientsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    paddingHorizontal: spacing[6],
+    paddingVertical: spacing[4],
+    backgroundColor: colors.card,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  clientsIcon: {
+    width: 40, height: 40,
+    borderRadius: radii.full,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clientsBody: { flex: 1 },
+  clientsTitle: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
+  clientsSub: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: 2 },
   addBtn: {
     width: 36, height: 36,
     borderRadius: radii.full,

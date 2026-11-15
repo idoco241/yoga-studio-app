@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 export interface Translations {
-  nav: { home: string; classes: string; bookings: string; profile: string; manage: string };
+  nav: { home: string; classes: string; bookings: string; passes: string; profile: string; manage: string };
   tagline: string;
   welcome: string[];
   bookClass: string;
@@ -64,6 +64,8 @@ export interface Translations {
   cancelForfeit: (hours: number) => string;
   cancelWaitlist: string;
   clientsTitle: string;
+  clientsAndPasses: string;
+  clientsAndPassesSub: string;
   searchClients: string;
   noClients: string;
   addPass: string;
@@ -75,7 +77,7 @@ export interface Translations {
 }
 
 export const translations: Translations = {
-  nav: { home: 'Home', classes: 'Classes', bookings: 'Bookings', profile: 'Profile', manage: 'Manage' },
+  nav: { home: 'Home', classes: 'Classes', bookings: 'Bookings', passes: 'Passes', profile: 'Profile', manage: 'Manage' },
   tagline: 'Move. Breathe. Be.',
   welcome: ['Welcome to your space', 'for balance and well-being.'],
   bookClass: 'Book a Class',
@@ -138,6 +140,8 @@ export const translations: Translations = {
   cancelForfeit: (hours) => `It is less than ${hours} hours before the class, so the lesson credit will not be returned.`,
   cancelWaitlist: 'You will be removed from the waitlist.',
   clientsTitle: 'Clients',
+  clientsAndPasses: 'Clients & Passes',
+  clientsAndPassesSub: 'Balances, history and adding passes',
   searchClients: 'Search clients',
   noClients: 'No clients found',
   addPass: 'Add Pass',

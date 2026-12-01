@@ -1,20 +1,40 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Logo, PillButton, Card, Icon, BalanceCard } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
-import { enData } from '@/src/data';
 import { useAuth } from '@/src/lib/auth';
 import { useBalance } from '@/src/hooks/useBalance';
+import { useMyBookings } from '@/src/hooks/useMyBookings';
+import { formatDateTime } from '@/src/lib/format';
+
+const WEEK_MS = 7 * 24 * 3_600_000;
+const MAX_ROWS = 3;
 
 export default function HomeScreen() {
   const router = useRouter();
   const { t } = useLocale();
-  const { upcomingClasses } = enData;
   const { profile } = useAuth();
+  const isStaff = profile?.role === 'owner' || profile?.role === 'instructor';
   const { data: balance, loading: balanceLoading } = useBalance();
   const showBalance = profile?.role === 'client' && !balanceLoading;
+
+  const { data: bookings, loading: bookingsLoading, refetch } = useMyBookings();
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    refetch();
+  }, [refetch]));
+
+  // Booked or waitlisted classes starting within the next 7 days
+  const thisWeek = bookings
+    .filter((b) => {
+      const start = b.scheduledAt.getTime();
+      return start >= now && start < now + WEEK_MS;
+    })
+    .slice(0, MAX_ROWS);
 
   return (
     <ScrollView
@@ -45,36 +65,58 @@ export default function HomeScreen() {
         <Text key={i} style={styles.welcome}>{line}</Text>
       ))}
 
-      {/* CTA */}
-      <PillButton size="lg" fullWidth onPress={() => router.push('/classes' as any)} style={styles.cta}>
-        {t.bookClass}
-      </PillButton>
+      {/* CTA — staff don't book, they run the schedule */}
+      {isStaff ? (
+        <PillButton size="lg" fullWidth onPress={() => router.navigate('/(tabs)/manage' as any)} style={styles.cta}>
+          {t.manageClasses}
+        </PillButton>
+      ) : (
+        <PillButton size="lg" fullWidth onPress={() => router.navigate('/(tabs)/classes' as any)} style={styles.cta}>
+          {t.bookClass}
+        </PillButton>
+      )}
 
       {showBalance && <BalanceCard balance={balance} style={styles.balance} />}
 
-      {/* This Week Card */}
-      <Card style={styles.card}>
-        <View style={styles.cardInner}>
-          <View style={styles.iconCircle}>
-            <Icon name="calendar" size={24} color={colors.primary} />
+      {/* This Week Card (clients) */}
+      {!isStaff && (
+        <Card style={styles.card}>
+          <View style={styles.cardInner}>
+            <View style={styles.iconCircle}>
+              <Icon name="calendar" size={24} color={colors.primary} />
+            </View>
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle}>{t.classesThisWeek}</Text>
+              {bookingsLoading ? (
+                <ActivityIndicator color={colors.primary} style={styles.loading} />
+              ) : thisWeek.length === 0 ? (
+                <Text style={styles.classMeta}>{t.noClassesThisWeek}</Text>
+              ) : (
+                thisWeek.map((b) => (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={styles.classRow}
+                    activeOpacity={0.7}
+                    onPress={() => router.push(`/class/${b.classId}` as any)}
+                  >
+                    <View style={styles.classInfo}>
+                      <Text style={styles.classMeta}>
+                        {formatDateTime(b.scheduledAt)}
+                        {b.status === 'waitlist' ? ` · ${t.waitlist}` : ''}
+                      </Text>
+                      <Text style={styles.className}>{b.title}</Text>
+                    </View>
+                    <Icon name="chevron-right" size={16} color={colors.fgMuted} />
+                  </TouchableOpacity>
+                ))
+              )}
+              <TouchableOpacity onPress={() => router.navigate('/(tabs)/bookings' as any)}>
+                <Text style={styles.viewAll}>{t.viewAllBookings}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={styles.cardBody}>
-            <Text style={styles.cardTitle}>{t.classesThisWeek}</Text>
-            {upcomingClasses.map((c, i) => (
-              <View key={i} style={styles.classRow}>
-                <View>
-                  <Text style={styles.classMeta}>{c.date} · {c.time}</Text>
-                  <Text style={styles.className}>{c.name}</Text>
-                </View>
-                <Icon name="chevron-right" size={16} color={colors.fgMuted} />
-              </View>
-            ))}
-            <TouchableOpacity onPress={() => router.push('/bookings' as any)}>
-              <Text style={styles.viewAll}>{t.viewAllBookings}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Card>
+        </Card>
+      )}
     </ScrollView>
   );
 }
@@ -130,8 +172,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing[2],
+    paddingVertical: spacing[1],
+    marginBottom: spacing[1],
   },
+  classInfo: { flex: 1 },
+  loading: { alignSelf: 'flex-start', marginVertical: spacing[2] },
   classMeta: { fontSize: fontSize.xs, color: colors.fgMuted },
   className: { fontSize: fontSize.sm, color: colors.fg, marginTop: 2 },
   viewAll: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary, marginTop: spacing[3] },

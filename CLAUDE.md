@@ -52,7 +52,7 @@ Payment happens **before** booking, never after a lesson.
 The payment provider is **not chosen** (probably not Green Invoice). Expected MVP shape: pressing Buy opens the processor's hosted iframe page in a WebView, and the processor's IPN calls a Supabase Edge Function that updates the database. This is the last part of the app to be programmed — keep it as a placeholder and do not write provider-specific code before then.
 
 The seam is already in place:
-- `src/lib/checkout.ts` → `startCheckout(productId)` currently returns `{ available: false }`; the passes screen then shows a "pay at the studio" notice.
+- `src/lib/checkout.ts` → `CHECKOUT_AVAILABLE = false` and `startCheckout(productId)` returns `{ available: false }`. While the flag is false the Passes tab shows the catalog as a **price list** with "how to get a pass" instructions and contact buttons, and **no Buy button** (a Buy button that can't buy is a store-review rejection). Flip the flag when the provider ships and the Buy buttons appear.
 - `pass_orders` table + `fulfill_pass_order(order_id, provider_ref)` (service-role only, idempotent) is what the IPN function will call to grant the pass.
 
 ---

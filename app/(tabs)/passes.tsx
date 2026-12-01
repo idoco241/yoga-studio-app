@@ -1,32 +1,36 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Card, Icon, PillButton, PassRow } from '@/src/components';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Card, Icon, PillButton, PassRow, ContactList } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
-import { useLocale } from '@/src/i18n';
+import { useLocale, type Translations } from '@/src/i18n';
 import { useAuth } from '@/src/lib/auth';
-import { startCheckout } from '@/src/lib/checkout';
+import { CHECKOUT_AVAILABLE, startCheckout } from '@/src/lib/checkout';
+import { useBalance } from '@/src/hooks/useBalance';
 import { useClientPasses, usePassProducts, type PassProduct } from '@/src/hooks/usePasses';
+import { STUDIO_CONTACT } from '@/src/config';
+
+/** What a pass gives you, e.g. "10 lessons" or "Unlimited lessons". */
+function includes(product: PassProduct, t: Translations): string {
+  return product.credits === null ? t.unlimitedLessons : t.lessonsCount(product.credits);
+}
 
 export default function PassesScreen() {
+  const router = useRouter();
   const { t } = useLocale();
   const { session } = useAuth();
 
-  const { data: passes, loading: passesLoading, refetch } = useClientPasses(session?.user.id);
-  const { data: products, loading: productsLoading, error } = usePassProducts();
+  const { data: passes, loading: passesLoading, error: passesError, refetch } = useClientPasses(session?.user.id);
+  const { data: products, loading: productsLoading, error: productsError } = usePassProducts();
+  const { data: balance } = useBalance();
   const [buying, setBuying] = useState<string | null>(null);
-  const [checkoutUnavailable, setCheckoutUnavailable] = useState(false);
 
   useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
 
   async function handleBuy(product: PassProduct) {
     setBuying(product.id);
-    const result = await startCheckout(product.id);
+    await startCheckout(product.id);
     setBuying(null);
-    if (!result.available) {
-      setCheckoutUnavailable(true);
-      return;
-    }
     // The checkout WebView is built together with the payment provider integration.
   }
 
@@ -48,8 +52,11 @@ export default function PassesScreen() {
 
         {!loading && (
           <>
+            {/* What the client holds now */}
             <Text style={styles.sectionLabel}>{t.myPasses}</Text>
-            {passes.length === 0 ? (
+            {passesError ? (
+              <Text style={styles.errorText}>{passesError}</Text>
+            ) : passes.length === 0 ? (
               <Card style={styles.empty}>
                 <Text style={styles.emptyTitle}>{t.noActivePass}</Text>
                 <Text style={styles.emptySub}>{t.noActivePassSub}</Text>
@@ -65,38 +72,56 @@ export default function PassesScreen() {
               </Card>
             )}
 
-            <Text style={[styles.sectionLabel, styles.sectionGap]}>{t.availablePasses}</Text>
+            {/* Catalog — a price list until online payment exists */}
+            <Text style={[styles.sectionLabel, styles.sectionGap]}>
+              {CHECKOUT_AVAILABLE ? t.availablePasses : t.priceList}
+            </Text>
 
-            {checkoutUnavailable && (
-              <View style={styles.notice}>
-                <Icon name="information-circle-outline" size={20} color={colors.gold} />
-                <View style={styles.noticeBody}>
-                  <Text style={styles.noticeTitle}>{t.checkoutSoonTitle}</Text>
-                  <Text style={styles.noticeText}>{t.checkoutSoonBody}</Text>
-                </View>
-              </View>
-            )}
-
-            {error && <Text style={styles.errorText}>{error}</Text>}
+            {productsError && <Text style={styles.errorText}>{productsError}</Text>}
 
             {products.map((product) => (
               <Card key={product.id} style={styles.product}>
                 <View style={styles.productBody}>
                   <Text style={styles.productName}>{product.name}</Text>
-                  <Text style={styles.productMeta}>{t.validDays(product.validityDays)}</Text>
+                  <Text style={styles.productMeta}>
+                    {includes(product, t)} · {t.validDays(product.validityDays)}
+                  </Text>
                 </View>
                 <View style={styles.productRight}>
                   <Text style={styles.price}>₪{product.price.toLocaleString('he-IL')}</Text>
-                  <PillButton
-                    size="sm"
-                    onPress={() => handleBuy(product)}
-                    disabled={buying !== null}
-                  >
-                    {t.buy}
-                  </PillButton>
+                  {CHECKOUT_AVAILABLE && (
+                    <PillButton
+                      size="sm"
+                      onPress={() => handleBuy(product)}
+                      disabled={buying !== null}
+                    >
+                      {t.buy}
+                    </PillButton>
+                  )}
                 </View>
               </Card>
             ))}
+
+            <Text style={styles.policy}>{t.passPolicy(balance.cancelCutoffHours)}</Text>
+
+            {/* How to get one while there is no online payment */}
+            {!CHECKOUT_AVAILABLE && (
+              <>
+                <View style={styles.notice}>
+                  <Icon name="information-circle-outline" size={20} color={colors.gold} />
+                  <View style={styles.noticeBody}>
+                    <Text style={styles.noticeTitle}>{t.howToGetPass}</Text>
+                    <Text style={styles.noticeText}>{t.howToGetPassBody(STUDIO_CONTACT.name)}</Text>
+                  </View>
+                </View>
+                <ContactList only="direct" />
+              </>
+            )}
+
+            <TouchableOpacity style={styles.historyLink} onPress={() => router.push('/account/history' as any)}>
+              <Text style={styles.historyText}>{t.profileMenu.passHistory}</Text>
+              <Icon name="chevron-right" size={16} color={colors.primary} />
+            </TouchableOpacity>
           </>
         )}
       </View>
@@ -138,18 +163,6 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
   emptySub: { fontSize: fontSize.sm, color: colors.fgMuted, textAlign: 'center' },
 
-  notice: {
-    flexDirection: 'row',
-    gap: spacing[3],
-    backgroundColor: colors.goldSoft,
-    padding: spacing[4],
-    borderRadius: radii.md,
-    marginBottom: spacing[3],
-  },
-  noticeBody: { flex: 1 },
-  noticeTitle: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginBottom: 2 },
-  noticeText: { fontSize: fontSize.sm, color: colors.fgMuted, lineHeight: 20 },
-
   product: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -162,4 +175,28 @@ const styles = StyleSheet.create({
   productMeta: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: 2 },
   productRight: { alignItems: 'flex-end', gap: spacing[2] },
   price: { fontFamily: fonts.serifMd, fontSize: fontSize.xl, color: colors.fg },
+
+  policy: { fontSize: fontSize.xs, color: colors.fgMuted, lineHeight: 18, marginBottom: spacing[5] },
+
+  notice: {
+    flexDirection: 'row',
+    gap: spacing[3],
+    backgroundColor: colors.goldSoft,
+    padding: spacing[4],
+    borderRadius: radii.md,
+    marginBottom: spacing[3],
+  },
+  noticeBody: { flex: 1 },
+  noticeTitle: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginBottom: 2 },
+  noticeText: { fontSize: fontSize.sm, color: colors.fgMuted, lineHeight: 20 },
+
+  historyLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: spacing[4],
+    marginTop: spacing[2],
+  },
+  historyText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
 });

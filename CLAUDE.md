@@ -63,7 +63,9 @@ The app will be submitted to the **Apple App Store** and **Google Play** soon. A
 
 **Accounts**
 - **In-app account deletion** (Apple 5.1.1(v), Google Play) — ✅ built. Profile → My Profile → Delete Account (`app/account/delete.tsx`) calls `delete_my_account()`, which deletes the `auth.users` row; everything about the client cascades away. Any new table holding client data must `ON DELETE CASCADE` from `profiles` (or `SET NULL` for "who did it" columns) so deletion keeps working.
-- **Web deletion URL for Google** — page written at `public/delete-account.html` (bilingual; explains in-app deletion and email requests to Ronny). **Still needs hosting** at a public URL, which then goes in the Play Console's Data safety → account deletion field.
+- **Web deletion URL for Google** — ✅ live at **https://rsyoga.expo.app/delete-account** (source: `public/delete-account.html`, bilingual). Put this URL in Play Console → Data safety → account deletion.
+- **Public pages (EAS Hosting)**: everything in `public/` is deployed to https://rsyoga.expo.app with `npm run deploy:site`. Only `public/` is deployed — the web app itself is not published. Put the privacy policy and terms there too (`public/privacy.html`, `public/terms.html`) and redeploy.
+- **Pending with Ronny**: the deletion page promises email requests are handled within 30 days with a confirmation email — confirm she is OK with that wording.
 - **Email deletion requests**: the page promises deletion within 30 days plus a confirmation email. To process one, find the user in Supabase → Authentication → Users, then in the SQL editor run `select public._delete_client('<user id>');` (frees their upcoming spots, then deletes). Do not delete the user straight from the Auth dashboard — that skips the waitlist promotion.
 - When online payment is built, check whether `pass_orders` must be kept for tax/accounting after a client is deleted (anonymise instead of cascade-deleting).
 - Sign in with Apple is only required if we add a third-party social login (Google, Facebook…). Email + password alone does not need it.
@@ -212,6 +214,7 @@ npm run android         # Launch Android emulator
 npm run ios             # Launch iOS simulator
 npm run web             # Launch web version
 npm run lint            # Run ESLint
+npm run deploy:site     # Deploy public/ (deletion page, legal pages) to https://rsyoga.expo.app
 npm run reset-project   # Reset app/ to blank slate (moves current code to app-example/)
 ```
 
@@ -317,7 +320,7 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 
 ### Not done yet
 
-- **Store-readiness items** (see "App Store & Play Store readiness"): host `public/delete-account.html`, privacy policy, terms of use, privacy labels / Data safety, demo account
+- **Store-readiness items** (see "App Store & Play Store readiness"): privacy policy, terms of use, privacy labels / Data safety, demo account
 - Studio WhatsApp group link, Instagram and Facebook: add to `src/config.ts` (`STUDIO_CONTACT`) when they exist
 - Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)

@@ -21,10 +21,48 @@ export interface Translations {
   noBookingsSub: string;
   browseClasses: string;
   profileTitle: string;
-  profileMenu: string[];
+  profileMenu: {
+    myBookings: string;
+    myProfile: string;
+    passHistory: string;
+    notifications: string;
+    help: string;
+  };
+  save: string;
+  saved: string;
+  nameRequired: string;
+  emailCantChange: string;
+  passHistorySub: string;
+  notificationsOn: string;
+  notificationsOff: string;
+  notificationsAbout: string;
+  notificationsBlocked: string;
+  notificationsWeb: string;
+  turnOnNotifications: string;
+  openSettings: string;
+  helpHowItWorks: string;
+  helpFaq: { q: string; a: string }[];
+  helpCancelQ: string;
+  helpCancelA: (hours: number) => string;
+  contactStudio: string;
+  contactCall: (name: string) => string;
+  contactEmail: (name: string) => string;
+  contactWhatsappGroup: string;
+  contactAtStudio: string;
+  deleteAccount: string;
+  deleteMyAccount: string;
+  deleteAccountWhat: string;
+  deleteAccountItems: string[];
+  deleteAccountBalance: (balance: string) => string;
+  deleteAccountFinal: string;
+  deleteAccountConfirmTitle: string;
+  deleteAccountConfirmBody: string;
+  accountDeleted: string;
+  deleteStaffAccount: (contact: string) => string;
   signIn: string;
   signUp: string;
   signOut: string;
+  signOutConfirm: string;
   emailLabel: string;
   passwordLabel: string;
   displayNameLabel: string;
@@ -97,10 +135,67 @@ export const translations: Translations = {
   noBookingsSub: 'Browse our schedule to book your first class',
   browseClasses: 'Browse Classes',
   profileTitle: 'Profile',
-  profileMenu: ['My Bookings', 'My Profile', 'Purchase History', 'Notifications', 'Help & Support'],
+  profileMenu: {
+    myBookings: 'My Bookings',
+    myProfile: 'My Profile',
+    passHistory: 'Pass History',
+    notifications: 'Notifications',
+    help: 'Help & Support',
+  },
+  save: 'Save',
+  saved: 'Saved',
+  nameRequired: 'Please enter your name',
+  emailCantChange: "Your sign-in email can't be changed here.",
+  passHistorySub: 'Passes added, lessons used and credits returned.',
+  notificationsOn: 'Notifications are on',
+  notificationsOff: 'Notifications are off',
+  notificationsAbout: 'The studio uses notifications for updates about your classes.',
+  notificationsBlocked: 'Notifications are blocked for this app. Turn them on in your phone settings.',
+  notificationsWeb: 'Notifications are available in the mobile app.',
+  turnOnNotifications: 'Turn On Notifications',
+  openSettings: 'Open Settings',
+  helpHowItWorks: 'How it works',
+  helpFaq: [
+    {
+      q: 'How do I book a class?',
+      a: 'Open Classes, pick a class and tap Book. Booking uses one lesson from your pass, or is covered by an unlimited pass.',
+    },
+    {
+      q: 'How do I get a pass?',
+      a: 'Pay at the studio and the pass will be added to your account. You can see your balance on the Passes tab.',
+    },
+    {
+      q: 'What if the class is full?',
+      a: 'You can join the waitlist for free. If a spot opens, you are moved in automatically and a lesson is used from your pass.',
+    },
+  ],
+  helpCancelQ: 'Can I cancel a booking?',
+  helpCancelA: (hours) =>
+    `Yes, from My Bookings. Cancel at least ${hours} hours before the class and the lesson returns to your pass; later cancellations use the lesson.`,
+  contactStudio: 'Contact the studio',
+  contactCall: (name) => `Call ${name}`,
+  contactEmail: (name) => `Email ${name}`,
+  contactWhatsappGroup: 'Studio WhatsApp group',
+  contactAtStudio: 'Ask us at the studio before or after class.',
+  deleteAccount: 'Delete Account',
+  deleteMyAccount: 'Delete My Account',
+  deleteAccountWhat: 'Deleting your account permanently removes:',
+  deleteAccountItems: [
+    'Your profile, name and email',
+    'Your passes and any lessons left on them',
+    'Your booking and pass history',
+    'Your upcoming bookings (your spots are freed for others)',
+  ],
+  deleteAccountBalance: (balance) => `You still have an active pass (${balance}). It will be lost and cannot be restored.`,
+  deleteAccountFinal: "This can't be undone.",
+  deleteAccountConfirmTitle: 'Delete your account?',
+  deleteAccountConfirmBody: 'Your account and all its data will be permanently deleted.',
+  accountDeleted: 'Your account has been deleted',
+  deleteStaffAccount: (contact) => `Staff accounts can't be deleted from the app. Please contact ${contact} to remove your account.`,
   signIn: 'Sign In',
   signUp: 'Sign Up',
   signOut: 'Sign Out',
+  signOutConfirm: 'Are you sure you want to sign out?',
   emailLabel: 'Email',
   passwordLabel: 'Password',
   displayNameLabel: 'Full Name',

@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Icon, BalanceCard } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
@@ -22,19 +23,31 @@ function MenuRow({ label, onPress, destructive }: { label: string; onPress?: () 
 
 export default function ProfileScreen() {
   const { t } = useLocale();
+  const router = useRouter();
   const { session, profile, signOut } = useAuth();
 
   const displayName = profile?.display_name || session?.user.email?.split('@')[0] || '';
   const email = session?.user.email || '';
   const { data: balance, loading: balanceLoading } = useBalance();
-  const showBalance = profile?.role === 'client' && !balanceLoading;
+  const isClient = profile?.role === 'client';
+  const showBalance = isClient && !balanceLoading;
+
+  function confirmSignOut() {
+    if (Platform.OS === 'web') {
+      signOut();
+      return;
+    }
+    Alert.alert(t.signOut, t.signOutConfirm, [
+      { text: t.cancel, style: 'cancel' },
+      { text: t.signOut, style: 'destructive', onPress: signOut },
+    ]);
+  }
 
   return (
     <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>{t.profileTitle}</Text>
-        <Icon name="settings" size={22} color={colors.fg} />
       </View>
 
       {/* User */}
@@ -50,10 +63,15 @@ export default function ProfileScreen() {
 
       {/* Menu */}
       <View style={styles.menu}>
-        {t.profileMenu.map((label, i) => (
-          <MenuRow key={i} label={label} />
-        ))}
-        <MenuRow label={t.signOut} onPress={signOut} destructive />
+        <MenuRow label={t.profileMenu.myBookings} onPress={() => router.navigate('/(tabs)/bookings' as any)} />
+        <MenuRow label={t.profileMenu.myProfile} onPress={() => router.push('/account/edit' as any)} />
+        {/* Staff don't hold passes, so they have no credit history */}
+        {isClient && (
+          <MenuRow label={t.profileMenu.passHistory} onPress={() => router.push('/account/history' as any)} />
+        )}
+        <MenuRow label={t.profileMenu.notifications} onPress={() => router.push('/account/notifications' as any)} />
+        <MenuRow label={t.profileMenu.help} onPress={() => router.push('/account/help' as any)} />
+        <MenuRow label={t.signOut} onPress={confirmSignOut} destructive />
       </View>
     </ScrollView>
   );

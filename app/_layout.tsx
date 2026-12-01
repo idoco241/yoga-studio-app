@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -55,11 +55,20 @@ export default function RootLayout() {
 }
 
 function RootLayoutInner({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const { loading: authLoading } = useAuth();
+  const { session, loading: authLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
 
   useEffect(() => {
     if (fontsLoaded && !authLoading) SplashScreen.hideAsync();
   }, [fontsLoaded, authLoading]);
+
+  // Signed out (e.g. Sign Out, expired session) anywhere outside the auth screens → login
+  const inAuth = segments[0] === '(auth)';
+  useEffect(() => {
+    if (authLoading || session || inAuth) return;
+    router.replace('/(auth)/login' as any);
+  }, [authLoading, session, inAuth, router]);
 
   if (!fontsLoaded || authLoading) return null;
 

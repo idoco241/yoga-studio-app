@@ -7,3 +7,4 @@ export { BalanceCard } from './BalanceCard';
 export { PassRow } from './PassRow';
 export { SubScreen } from './SubScreen';
 export { LedgerList } from './LedgerList';
+export { ContactList } from './ContactList';

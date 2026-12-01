@@ -1,12 +1,8 @@
-import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SubScreen, Card } from '@/src/components';
+import { View, Text, StyleSheet } from 'react-native';
+import { SubScreen, Card, ContactList } from '@/src/components';
 import { colors, spacing, fontSize, fonts } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { useBalance } from '@/src/hooks/useBalance';
-import { STUDIO_CONTACT } from '@/src/config';
-
-type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function HelpScreen() {
   const { t } = useLocale();
@@ -17,14 +13,6 @@ export default function HelpScreen() {
     ...t.helpFaq,
     { q: t.helpCancelQ, a: t.helpCancelA(balance.cancelCutoffHours) },
   ];
-
-  const contacts: { icon: IoniconName; label: string; url: string }[] = [];
-  const { name, phone, email, whatsappGroup, instagram, facebook } = STUDIO_CONTACT;
-  if (phone) contacts.push({ icon: 'call-outline', label: t.contactCall(name), url: `tel:${phone}` });
-  if (email) contacts.push({ icon: 'mail-outline', label: t.contactEmail(name), url: `mailto:${email}` });
-  if (whatsappGroup) contacts.push({ icon: 'logo-whatsapp', label: t.contactWhatsappGroup, url: whatsappGroup });
-  if (instagram) contacts.push({ icon: 'logo-instagram', label: 'Instagram', url: instagram });
-  if (facebook) contacts.push({ icon: 'logo-facebook', label: 'Facebook', url: facebook });
 
   return (
     <SubScreen title={t.profileMenu.help}>
@@ -42,24 +30,7 @@ export default function HelpScreen() {
       </Card>
 
       <Text style={[styles.sectionLabel, styles.sectionGap]}>{t.contactStudio}</Text>
-      {contacts.length === 0 ? (
-        <Card style={styles.faqItem}>
-          <Text style={styles.a}>{t.contactAtStudio}</Text>
-        </Card>
-      ) : (
-        <Card style={styles.listCard}>
-          {contacts.map((c, i) => (
-            <View key={c.label}>
-              {i > 0 && <View style={styles.divider} />}
-              <TouchableOpacity style={styles.contactRow} activeOpacity={0.7} onPress={() => Linking.openURL(c.url)}>
-                <Ionicons name={c.icon} size={22} color={colors.primary} />
-                <Text style={styles.contactLabel}>{c.label}</Text>
-                <Ionicons name="chevron-forward" size={20} color={colors.fgMuted} />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </Card>
-      )}
+      <ContactList />
     </SubScreen>
   );
 }
@@ -79,6 +50,4 @@ const styles = StyleSheet.create({
   faqItem: { padding: spacing[4] },
   q: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg, marginBottom: spacing[1] },
   a: { fontSize: fontSize.sm, color: colors.fgMuted, lineHeight: 20 },
-  contactRow: { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
-  contactLabel: { flex: 1, fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
 });

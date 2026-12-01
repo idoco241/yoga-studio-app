@@ -107,8 +107,12 @@ export interface Translations {
   validUntil: (date: string) => string;
   validDays: (n: number) => string;
   buy: string;
-  checkoutSoonTitle: string;
-  checkoutSoonBody: string;
+  priceList: string;
+  lessonsCount: (n: number) => string;
+  unlimitedLessons: string;
+  passPolicy: (hours: number) => string;
+  howToGetPass: string;
+  howToGetPassBody: (name: string) => string;
   usesOneLesson: (n: number) => string;
   coveredByUnlimited: string;
   needPassToBook: string;
@@ -255,8 +259,13 @@ export const translations: Translations = {
   validUntil: (date) => `Valid until ${date}`,
   validDays: (n) => `Valid for ${n} days`,
   buy: 'Buy',
-  checkoutSoonTitle: 'Online payment is coming soon',
-  checkoutSoonBody: 'For now, pay at the studio and the pass will be added to your account.',
+  priceList: 'Price List',
+  lessonsCount: (n) => (n === 1 ? '1 lesson' : `${n} lessons`),
+  unlimitedLessons: 'Unlimited lessons',
+  passPolicy: (hours) =>
+    `Passes are valid for any class, counted from the day you get them. Cancel at least ${hours} hours before a class to get the lesson back.`,
+  howToGetPass: 'How to get a pass',
+  howToGetPassBody: (name) => `Pay at the studio or contact ${name}, and the pass will be added to your account.`,
   usesOneLesson: (n) => `Booking uses 1 of your ${n} lessons`,
   coveredByUnlimited: 'Covered by your unlimited pass',
   needPassToBook: 'You need an active pass to book this class',

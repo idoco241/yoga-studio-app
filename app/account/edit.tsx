@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SubScreen, PillButton } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
@@ -69,6 +69,10 @@ export default function EditProfileScreen() {
       <PillButton fullWidth onPress={save} disabled={saving || unchanged || !trimmed} style={styles.save}>
         {saving ? '…' : t.save}
       </PillButton>
+
+      <TouchableOpacity style={styles.deleteLink} onPress={() => router.push('/account/delete' as any)}>
+        <Text style={styles.deleteText}>{t.deleteAccount}</Text>
+      </TouchableOpacity>
     </SubScreen>
   );
 }
@@ -95,4 +99,6 @@ const styles = StyleSheet.create({
   inputDisabled: { color: colors.fgMuted, backgroundColor: colors.bg },
   hint: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: spacing[1] },
   save: { marginTop: spacing[2] },
+  deleteLink: { marginTop: spacing[8], paddingVertical: spacing[3], alignItems: 'center' },
+  deleteText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.destructive },
 });

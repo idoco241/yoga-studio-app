@@ -49,6 +49,16 @@ export interface Translations {
   contactEmail: (name: string) => string;
   contactWhatsappGroup: string;
   contactAtStudio: string;
+  deleteAccount: string;
+  deleteMyAccount: string;
+  deleteAccountWhat: string;
+  deleteAccountItems: string[];
+  deleteAccountBalance: (balance: string) => string;
+  deleteAccountFinal: string;
+  deleteAccountConfirmTitle: string;
+  deleteAccountConfirmBody: string;
+  accountDeleted: string;
+  deleteStaffAccount: (contact: string) => string;
   signIn: string;
   signUp: string;
   signOut: string;
@@ -167,6 +177,21 @@ export const translations: Translations = {
   contactEmail: (name) => `Email ${name}`,
   contactWhatsappGroup: 'Studio WhatsApp group',
   contactAtStudio: 'Ask us at the studio before or after class.',
+  deleteAccount: 'Delete Account',
+  deleteMyAccount: 'Delete My Account',
+  deleteAccountWhat: 'Deleting your account permanently removes:',
+  deleteAccountItems: [
+    'Your profile, name and email',
+    'Your passes and any lessons left on them',
+    'Your booking and pass history',
+    'Your upcoming bookings (your spots are freed for others)',
+  ],
+  deleteAccountBalance: (balance) => `You still have an active pass (${balance}). It will be lost and cannot be restored.`,
+  deleteAccountFinal: "This can't be undone.",
+  deleteAccountConfirmTitle: 'Delete your account?',
+  deleteAccountConfirmBody: 'Your account and all its data will be permanently deleted.',
+  accountDeleted: 'Your account has been deleted',
+  deleteStaffAccount: (contact) => `Staff accounts can't be deleted from the app. Please contact ${contact} to remove your account.`,
   signIn: 'Sign In',
   signUp: 'Sign Up',
   signOut: 'Sign Out',

@@ -20,7 +20,12 @@ export interface Translations {
   classBooked: string;
   classBookedSub: (name: string) => string;
   classesTitle: string;
-  classTabs: string[];
+  categories: Record<'yoga' | 'meditation' | 'specialty', string>;
+  all: string;
+  booked: string;
+  started: string;
+  minutes: (n: number) => string;
+  noClassesDay: string;
   book: string;
   with: (name: string) => string;
   bookingsTitle: string;
@@ -144,7 +149,12 @@ export const translations: Translations = {
   classBooked: 'Class booked!',
   classBookedSub: (name) => `You're registered for ${name}`,
   classesTitle: 'Classes',
-  classTabs: ['All', 'Yoga', 'Meditation', 'Specialty'],
+  categories: { yoga: 'Yoga', meditation: 'Meditation', specialty: 'Specialty' },
+  all: 'All',
+  booked: 'Booked',
+  started: 'Started',
+  minutes: (n) => `${n} min`,
+  noClassesDay: 'No classes',
   book: 'Book',
   with: (name) => `with ${name}`,
   bookingsTitle: 'Bookings',

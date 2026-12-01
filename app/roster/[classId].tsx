@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Icon } from '@/src/components';
@@ -48,7 +48,7 @@ export default function RosterScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { data: roster, loading, error, refetch } = useRoster(classId);
+  const { data: roster, loading, error } = useRoster(classId);
 
   // Class title + date fetched via existing RPC
   const [classInfo, setClassInfo] = useState<{ title: string; scheduledAt: Date } | null>(null);
@@ -61,15 +61,28 @@ export default function RosterScreen() {
     });
   }, [classId]);
 
-  const handleToggle = useCallback(async (bookingId: string, attended: boolean) => {
-    // Optimistic update
-    refetch();
-    await supabase.rpc('mark_attendance', { p_booking_id: bookingId, p_attended: attended });
-    refetch();
-  }, [refetch]);
+  // Attendance ticks shown immediately, before the server confirms them
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
 
-  const confirmed = roster.filter((r) => r.status === 'confirmed');
-  const waitlist = roster.filter((r) => r.status === 'waitlist');
+  const handleToggle = useCallback(async (bookingId: string, attended: boolean) => {
+    setOverrides((o) => ({ ...o, [bookingId]: attended }));
+    const { error: err } = await supabase.rpc('mark_attendance', { p_booking_id: bookingId, p_attended: attended });
+    if (err) {
+      // Revert to what the server has
+      setOverrides((o) => {
+        const next = { ...o };
+        delete next[bookingId];
+        return next;
+      });
+      Alert.alert('Error', err.message);
+    }
+  }, []);
+
+  const withOverrides = roster.map((r) =>
+    r.bookingId in overrides ? { ...r, attended: overrides[r.bookingId] } : r
+  );
+  const confirmed = withOverrides.filter((r) => r.status === 'confirmed');
+  const waitlist = withOverrides.filter((r) => r.status === 'waitlist');
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 

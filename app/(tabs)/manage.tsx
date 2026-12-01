@@ -3,9 +3,10 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
-import { useLocale } from '@/src/i18n';
+import { useLocale, type Translations } from '@/src/i18n';
 import { useManageClasses, type ManagedClass } from '@/src/hooks/useManageClasses';
 import { supabase } from '@/src/lib/supabase';
+import { formatDateTime } from '@/src/lib/format';
 
 // Distinct palette for instructor avatars — cycles if there are more than 6 instructors
 const INSTRUCTOR_COLORS = [
@@ -16,10 +17,6 @@ const INSTRUCTOR_COLORS = [
   { bg: '#C0634A', fg: '#fff' },  // terracotta
   { bg: '#5B7EA6', fg: '#fff' },  // slate blue
 ];
-
-function getInstructorColor(name: string, nameIndex: Record<string, number>) {
-  return INSTRUCTOR_COLORS[nameIndex[name] % INSTRUCTOR_COLORS.length];
-}
 
 function initials(name: string) {
   if (!name.trim()) return '?';
@@ -32,22 +29,28 @@ function initials(name: string) {
     .slice(0, 2);
 }
 
-function formatDateTime(date: Date): string {
-  return date.toLocaleString('he-IL', {
-    weekday: 'short', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  });
+function sectionLabel(date: Date, now: number): string {
+  const today = new Date(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(today.getDate() - 1);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(today.getDate() + 1);
+  const key = date.toDateString();
+  if (key === today.toDateString()) return 'היום';
+  if (key === tomorrow.toDateString()) return 'מחר';
+  if (key === yesterday.toDateString()) return 'אתמול';
+  return date.toLocaleDateString('he-IL', { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-const _today = new Date();
-
-function sectionLabel(date: Date): string {
-  const isToday = date.toDateString() === _today.toDateString();
-  const tomorrow = new Date(_today);
-  tomorrow.setDate(_today.getDate() + 1);
-  if (isToday) return 'היום';
-  if (date.toDateString() === tomorrow.toDateString()) return 'מחר';
-  return date.toLocaleDateString('he-IL', { weekday: 'long', month: 'long', day: 'numeric' });
+/** Group classes into day sections, keeping the given order. */
+function groupByDay(classes: ManagedClass[]) {
+  const byDay = new Map<string, ManagedClass[]>();
+  classes.forEach((cls) => {
+    const key = cls.scheduledAt.toDateString();
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key)!.push(cls);
+  });
+  return Array.from(byDay.entries()).map(([key, items]) => ({ key, date: items[0].scheduledAt, items }));
 }
 
 function InstructorBadge({ name, colorIdx }: { name: string; colorIdx: number }) {
@@ -59,25 +62,29 @@ function InstructorBadge({ name, colorIdx }: { name: string; colorIdx: number })
   );
 }
 
-function isPastClass(cls: ManagedClass): boolean {
-  const endTime = cls.scheduledAt.getTime() + cls.durationMinutes * 60_000;
-  return endTime <= Date.now();
+function endTime(cls: ManagedClass): number {
+  return cls.scheduledAt.getTime() + cls.durationMinutes * 60_000;
 }
 
 function ClassManageCard({
   cls,
   colorIdx,
+  now,
+  t,
   onRoster,
   onEdit,
   onCancel,
 }: {
   cls: ManagedClass;
   colorIdx: number;
+  now: number;
+  t: Translations;
   onRoster: () => void;
   onEdit: () => void;
   onCancel: () => void;
 }) {
-  const past = isPastClass(cls);
+  // Once a class starts it can't be edited or cancelled: cancelling would delete its attendance
+  const started = cls.scheduledAt.getTime() <= now;
   return (
     <Card style={styles.card}>
       <View style={styles.cardTop}>
@@ -98,7 +105,7 @@ function ClassManageCard({
               <Text style={styles.countText}>{cls.waitlistCount}</Text>
             </View>
           )}
-          {!past && (
+          {!started && (
             <View style={styles.iconRow}>
               <TouchableOpacity onPress={onEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Icon name="pencil" size={15} color={colors.fgMuted} />
@@ -113,7 +120,7 @@ function ClassManageCard({
 
       <View style={styles.cardActions}>
         <TouchableOpacity style={styles.rosterBtn} onPress={onRoster}>
-          <Text style={styles.rosterBtnText}>Roster</Text>
+          <Text style={styles.rosterBtnText}>{t.roster}</Text>
           <Icon name="chevron-right" size={14} color={colors.primary} />
         </TouchableOpacity>
       </View>
@@ -128,7 +135,12 @@ export default function ManageScreen() {
   const [activeInstructor, setActiveInstructor] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
 
-  useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
+  const [now, setNow] = useState(() => Date.now());
+
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    refetch();
+  }, [refetch]));
 
   // Build stable instructor index (order of first appearance)
   const instructorIndex = useMemo<Record<string, number>>(() => {
@@ -147,24 +159,25 @@ export default function ManageScreen() {
     [classes, activeInstructor]
   );
 
-  const grouped = useMemo(() => {
-    const byDay = new Map<string, ManagedClass[]>();
-    filtered.forEach((cls) => {
-      const key = cls.scheduledAt.toDateString();
-      if (!byDay.has(key)) byDay.set(key, []);
-      byDay.get(key)!.push(cls);
-    });
-    return Array.from(byDay.entries()).map(([key, items]) => ({ key, date: items[0].scheduledAt, items }));
-  }, [filtered]);
+  // Upcoming and in-progress first (soonest on top); finished classes from the
+  // last 7 days below (most recent on top) so attendance can still be marked.
+  const upcomingGroups = useMemo(
+    () => groupByDay(filtered.filter((c) => endTime(c) > now)),
+    [filtered, now]
+  );
+  const recentGroups = useMemo(
+    () => groupByDay(filtered.filter((c) => endTime(c) <= now).reverse()),
+    [filtered, now]
+  );
 
   async function handleCancel(cls: ManagedClass) {
     const confirmed = await new Promise<boolean>((resolve) =>
       Alert.alert(
-        'Cancel Class',
-        `Cancel "${cls.title}" on ${formatDateTime(cls.scheduledAt)}?`,
+        t.cancelClass,
+        t.cancelClassConfirm(cls.title, formatDateTime(cls.scheduledAt), cls.confirmedCount),
         [
           { text: 'No', style: 'cancel', onPress: () => resolve(false) },
-          { text: 'Cancel Class', style: 'destructive', onPress: () => resolve(true) },
+          { text: t.cancelClass, style: 'destructive', onPress: () => resolve(true) },
         ]
       )
     );
@@ -175,6 +188,31 @@ export default function ManageScreen() {
     setCancelling(null);
     if (err) { Alert.alert('Error', err.message); return; }
     refetch();
+  }
+
+  function renderGroups(groups: ReturnType<typeof groupByDay>) {
+    return groups.map((group) => (
+      <View key={group.key}>
+        <View style={styles.separator}>
+          <View style={styles.sepLine} />
+          <Text style={styles.sepLabel}>{sectionLabel(group.date, now)}</Text>
+          <View style={styles.sepLine} />
+        </View>
+        {group.items.map((cls) => (
+          <View key={cls.id} style={cancelling === cls.id && styles.cancelling}>
+            <ClassManageCard
+              cls={cls}
+              colorIdx={instructorIndex[cls.instructorName] ?? 0}
+              now={now}
+              t={t}
+              onRoster={() => router.push(`/roster/${cls.id}` as any)}
+              onEdit={() => router.push(`/class/edit/${cls.id}` as any)}
+              onCancel={() => handleCancel(cls)}
+            />
+          </View>
+        ))}
+      </View>
+    ));
   }
 
   return (
@@ -210,7 +248,7 @@ export default function ManageScreen() {
             style={[styles.filterPill, activeInstructor === null && styles.filterPillActive]}
             onPress={() => setActiveInstructor(null)}
           >
-            <Text style={[styles.filterText, activeInstructor === null && styles.filterTextActive]}>All</Text>
+            <Text style={[styles.filterText, activeInstructor === null && styles.filterTextActive]}>{t.all}</Text>
           </TouchableOpacity>
           {instructorNames.map((name) => {
             const active = activeInstructor === name;
@@ -248,30 +286,18 @@ export default function ManageScreen() {
           <Card style={styles.empty}>
             <Icon name="calendar" size={28} color={colors.fgMuted} />
             <Text style={styles.emptyTitle}>{t.noManagedClasses}</Text>
-            <Text style={styles.emptySub}>Tap + to schedule one</Text>
+            <Text style={styles.emptySub}>{t.addClassHint}</Text>
           </Card>
         )}
 
-        {!loading && !error && grouped.map((group) => (
-          <View key={group.key}>
-            <View style={styles.separator}>
-              <View style={styles.sepLine} />
-              <Text style={styles.sepLabel}>{sectionLabel(group.date)}</Text>
-              <View style={styles.sepLine} />
-            </View>
-            {group.items.map((cls) => (
-              <View key={cls.id} style={cancelling === cls.id && styles.cancelling}>
-                <ClassManageCard
-                  cls={cls}
-                  colorIdx={instructorIndex[cls.instructorName] ?? 0}
-                  onRoster={() => router.push(`/roster/${cls.id}` as any)}
-                  onEdit={() => router.push(`/class/edit/${cls.id}` as any)}
-                  onCancel={() => handleCancel(cls)}
-                />
-              </View>
-            ))}
-          </View>
-        ))}
+        {!loading && !error && renderGroups(upcomingGroups)}
+
+        {!loading && !error && recentGroups.length > 0 && (
+          <>
+            <Text style={styles.sectionLabel}>{t.recentClasses}</Text>
+            {renderGroups(recentGroups)}
+          </>
+        )}
       </View>
     </ScrollView>
   );
@@ -354,6 +380,15 @@ const styles = StyleSheet.create({
   emptyTitle: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
   emptySub: { fontSize: fontSize.sm, color: colors.fgMuted },
   cancelling: { opacity: 0.4 },
+  sectionLabel: {
+    fontFamily: fonts.sansMd,
+    fontSize: 12,
+    color: colors.fgMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: spacing[6],
+    marginBottom: spacing[1],
+  },
 
   // Card
   card: { padding: spacing[4], marginBottom: spacing[3] },

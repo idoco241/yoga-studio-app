@@ -83,7 +83,14 @@ export default function EditClassScreen() {
     }).eq('id', id);
 
     setSaving(false);
-    if (error) { Alert.alert('Error', error.message); return; }
+    if (error) {
+      // Raised by the capacity trigger (0012) when capacity < confirmed bookings
+      const msg = error.message.includes('capacity_below_confirmed')
+        ? t.capacityBelowBooked(error.details?.match(/\d+/)?.[0] ?? '')
+        : error.message;
+      Alert.alert('Error', msg);
+      return;
+    }
     router.back();
   }
 
@@ -163,6 +170,7 @@ export default function EditClassScreen() {
           <DateTimePicker
             value={scheduledAt}
             mode="date"
+            minimumDate={new Date()}
             display={Platform.OS === 'ios' ? 'inline' : 'default'}
             onChange={(_, date) => {
               setShowDatePicker(Platform.OS === 'ios');
@@ -223,10 +231,10 @@ export default function EditClassScreen() {
           size="lg"
           fullWidth
           onPress={handleSave}
-          disabled={saving}
+          loading={saving}
           style={{ marginTop: spacing[4] }}
         >
-          {saving ? <ActivityIndicator color="#fff" size="small" /> : 'Save Changes'}
+          {t.saveChanges}
         </PillButton>
       </View>
     </ScrollView>

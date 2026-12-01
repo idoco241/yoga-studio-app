@@ -1,5 +1,5 @@
-import { TouchableOpacity, Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors, radii, fontSize, fonts } from '../theme';
+import { TouchableOpacity, Text, ActivityIndicator, StyleSheet, ViewStyle } from 'react-native';
+import { colors, radii, fonts } from '../theme';
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'soft';
 type Size = 'sm' | 'md' | 'lg';
@@ -12,22 +12,26 @@ interface PillButtonProps {
   style?: ViewStyle;
   fullWidth?: boolean;
   disabled?: boolean;
+  /** Shows a spinner instead of the label and blocks presses */
+  loading?: boolean;
 }
 
-export function PillButton({ children, variant = 'primary', size = 'md', onPress, style, fullWidth, disabled }: PillButtonProps) {
+export function PillButton({ children, variant = 'primary', size = 'md', onPress, style, fullWidth, disabled, loading }: PillButtonProps) {
   const btnStyle = [
     styles.base,
     styles[size],
     styles[variant],
     fullWidth && styles.fullWidth,
-    disabled && styles.disabled,
+    (disabled || loading) && styles.disabled,
     style,
   ];
   const textStyle = [styles.baseText, styles[`${size}Text` as keyof typeof styles], styles[`${variant}Text` as keyof typeof styles]];
 
   return (
-    <TouchableOpacity style={btnStyle} onPress={onPress} activeOpacity={0.8} disabled={disabled}>
-      <Text style={textStyle}>{children}</Text>
+    <TouchableOpacity style={btnStyle} onPress={onPress} activeOpacity={0.8} disabled={disabled || loading}>
+      {loading
+        ? <ActivityIndicator size="small" color={variant === 'primary' ? colors.primaryFg : colors.primary} />
+        : <Text style={textStyle}>{children}</Text>}
     </TouchableOpacity>
   );
 }

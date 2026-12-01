@@ -229,10 +229,11 @@ export default function NewClassScreen() {
           size="lg"
           fullWidth
           onPress={handleSave}
-          disabled={saving || !instructorId}
+          disabled={!instructorId}
+          loading={saving}
           style={{ marginTop: spacing[4] }}
         >
-          {saving ? <ActivityIndicator color="#fff" size="small" /> : t.saveClass}
+          {t.saveClass}
         </PillButton>
       </View>
     </ScrollView>

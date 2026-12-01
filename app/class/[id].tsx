@@ -7,6 +7,7 @@ import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { supabase } from '@/src/lib/supabase';
 import { useBalance, isRefundable } from '@/src/hooks/useBalance';
+import { useAuth } from '@/src/lib/auth';
 
 interface ClassDetail {
   id: string;
@@ -38,6 +39,9 @@ const CATEGORY_LABEL: Record<string, string> = {
 export default function ClassDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { profile } = useAuth();
+  // Staff don't book; they manage the roster
+  const isStaff = profile?.role === 'owner' || profile?.role === 'instructor';
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
 
@@ -241,7 +245,11 @@ export default function ClassDetailScreen() {
         ) : null}
 
         <View style={styles.actions}>
-          {hasStarted ? null : !alreadyBooked ? (
+          {isStaff ? (
+            <PillButton size="lg" fullWidth variant="outline" onPress={() => router.push(`/roster/${id}` as any)}>
+              {t.roster}
+            </PillButton>
+          ) : hasStarted ? null : !alreadyBooked ? (
             canPay || balanceLoading ? (
               <PillButton
                 size="lg"

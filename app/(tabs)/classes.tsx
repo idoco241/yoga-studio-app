@@ -7,7 +7,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PillButton, Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
-import { useLocale } from '@/src/i18n';
+import { useLocale, type Translations } from '@/src/i18n';
+import { useAuth } from '@/src/lib/auth';
 import { useClasses, type ClassRow } from '@/src/hooks/useClasses';
 import { supabase } from '@/src/lib/supabase';
 
@@ -22,16 +23,16 @@ const INSTRUCTOR_COLORS = [
   { bg: '#5B7EA6', fg: '#fff' },
 ];
 
+/** Category filter tabs: null = all. Values match classes.category. */
+const CATEGORY_TABS = [null, 'yoga', 'meditation', 'specialty'] as const;
+type CategoryTab = typeof CATEGORY_TABS[number];
+
 const DAY_LABELS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", 'שבת'];
 
 function formatTime(date: Date): string {
   return new Intl.DateTimeFormat('he-IL', {
     hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(date);
-}
-
-function formatDuration(mins: number): string {
-  return `${mins} min`;
 }
 
 function sectionLabel(date: Date, today: Date): string {
@@ -53,15 +54,23 @@ function ClassThumb({ idx, size = 96 }: { idx: number; size?: number }) {
   );
 }
 
-function ClassCard({ cls, bookLabel, onPress }: { cls: ClassRow; bookLabel: string; onPress: () => void }) {
+function ClassCard({ cls, t, now, canBook, onPress }: {
+  cls: ClassRow;
+  t: Translations;
+  now: number;
+  canBook: boolean;
+  onPress: () => void;
+}) {
   const booked = cls.myBookingStatus === 'confirmed' || cls.myBookingStatus === 'waitlist';
+  const started = cls.scheduledAt.getTime() <= now;
+  const full = cls.confirmedCount >= cls.maxCapacity;
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
       <Card style={styles.classCard}>
         <ClassThumb idx={cls.id.charCodeAt(0) % 4} />
         <View style={styles.classDetails}>
           <Text style={styles.className}>{cls.title}</Text>
-          <Text style={styles.classMeta}>{formatTime(cls.scheduledAt)} · {formatDuration(cls.durationMinutes)}</Text>
+          <Text style={styles.classMeta}>{formatTime(cls.scheduledAt)} · {t.minutes(cls.durationMinutes)}</Text>
           <Text style={styles.classMeta}>{cls.instructor}</Text>
         </View>
         <View style={styles.classAction}>
@@ -69,12 +78,16 @@ function ClassCard({ cls, bookLabel, onPress }: { cls: ClassRow; bookLabel: stri
             <View style={styles.bookedBadge}>
               <Icon name={cls.myBookingStatus === 'waitlist' ? 'time' : 'checkmark'} size={11} color={colors.primary} />
               <Text style={styles.bookedBadgeText}>
-                {cls.myBookingStatus === 'waitlist' ? 'Waitlist' : 'Booked'}
+                {cls.myBookingStatus === 'waitlist' ? t.waitlist : t.booked}
               </Text>
             </View>
-          ) : (
-            <PillButton size="sm" variant="outline" onPress={onPress}>{bookLabel}</PillButton>
-          )}
+          ) : started ? (
+            <Text style={styles.startedText}>{t.started}</Text>
+          ) : canBook ? (
+            <PillButton size="sm" variant="outline" onPress={onPress}>
+              {full ? t.waitlist : t.book}
+            </PillButton>
+          ) : null}
           <View style={styles.signupRow}>
             <Icon name="users" size={12} color={colors.fgMuted} />
             <Text style={styles.capacity}>{cls.confirmedCount}/{cls.maxCapacity}</Text>
@@ -92,7 +105,10 @@ export default function ClassesScreen() {
   const today = useMemo(() => new Date(), []);
   const [dateIdx, setDateIdx] = useState(0);
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [tab, setTab] = useState(t.classTabs[0]);
+  const [tab, setTab] = useState<CategoryTab>(null);
+  const { profile } = useAuth();
+  const canBook = profile?.role === 'client';
+  const [now, setNow] = useState(() => Date.now());
   const [activeInstructor, setActiveInstructor] = useState<string | null>(null);
   const [staffNames, setStaffNames] = useState<string[]>([]);
 
@@ -120,10 +136,12 @@ export default function ClassesScreen() {
     }), [today, daysToShow]);
 
   const endDate = weekDates[weekDates.length - 1];
-  const categoryFilter = tab === t.classTabs[0] ? undefined : tab.toLowerCase();
-  const { data: classes, loading, error, refetch } = useClasses(today, endDate, categoryFilter);
+  const { data: classes, loading, error, refetch } = useClasses(today, endDate, tab ?? undefined);
 
-  useFocusEffect(useCallback(() => { refetch(); }, [refetch]));
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    refetch();
+  }, [refetch]));
 
   const staffColorIndex = useMemo<Record<string, number>>(() => {
     const idx: Record<string, number> = {};
@@ -216,11 +234,13 @@ export default function ClassesScreen() {
         </ScrollView>
 
         <View style={styles.tabs}>
-          {t.classTabs.map((tabName) => {
-            const active = tabName === tab;
+          {CATEGORY_TABS.map((cat) => {
+            const active = cat === tab;
             return (
-              <TouchableOpacity key={tabName} style={styles.tab} onPress={() => setTab(tabName)}>
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{tabName}</Text>
+              <TouchableOpacity key={cat ?? 'all'} style={styles.tab} onPress={() => setTab(cat)}>
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                  {cat ? t.categories[cat] : t.all}
+                </Text>
                 {active && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
             );
@@ -240,7 +260,7 @@ export default function ClassesScreen() {
               style={[styles.filterPill, activeInstructor === null && styles.filterPillActive]}
               onPress={() => setActiveInstructor(null)}
             >
-              <Text style={[styles.filterText, activeInstructor === null && styles.filterTextActive]}>All</Text>
+              <Text style={[styles.filterText, activeInstructor === null && styles.filterTextActive]}>{t.all}</Text>
             </TouchableOpacity>
             {staffNames.map((name) => {
               const active = activeInstructor === name;
@@ -295,7 +315,7 @@ export default function ClassesScreen() {
 
             {group.classes.length === 0 ? (
               <View style={styles.emptyDay}>
-                <Text style={styles.emptyDayText}>No classes</Text>
+                <Text style={styles.emptyDayText}>{t.noClassesDay}</Text>
               </View>
             ) : (
               <View style={styles.dayClasses}>
@@ -303,7 +323,9 @@ export default function ClassesScreen() {
                   <ClassCard
                     key={c.id}
                     cls={c}
-                    bookLabel={t.book}
+                    t={t}
+                    now={now}
+                    canBook={canBook}
                     onPress={() => router.push(`/class/${c.id}` as any)}
                   />
                 ))}
@@ -435,6 +457,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
   },
   bookedBadgeText: { fontSize: 10, fontFamily: fonts.sansMd, color: colors.primary },
+  startedText: { fontSize: 11, fontFamily: fonts.sansMd, color: colors.fgMuted },
   signupRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   capacity: { fontSize: 11, color: colors.fgMuted },
   center: { paddingVertical: spacing[8], alignItems: 'center' },

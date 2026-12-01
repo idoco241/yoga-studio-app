@@ -62,8 +62,10 @@ The seam is already in place:
 The app will be submitted to the **Apple App Store** and **Google Play** soon. Anything Apple or Google requires of an app with user accounts and payments must be in the app. When building or changing any feature, check it against this list, and flag anything a store reviewer would reject.
 
 **Accounts**
-- **In-app account deletion** (Apple 5.1.1(v), Google Play). The user must be able to start deleting their account from inside the app, not just "email us". It must remove the `auth.users` row and personal data, not just deactivate. Decide what happens to `credit_ledger` / `bookings` rows (anonymise rather than delete if needed for records) and to remaining pass credits (warn the user before deletion).
-- **Google also requires a web URL** where users can request account deletion without the app. It goes in the Play Console listing.
+- **In-app account deletion** (Apple 5.1.1(v), Google Play) — ✅ built. Profile → My Profile → Delete Account (`app/account/delete.tsx`) calls `delete_my_account()`, which deletes the `auth.users` row; everything about the client cascades away. Any new table holding client data must `ON DELETE CASCADE` from `profiles` (or `SET NULL` for "who did it" columns) so deletion keeps working.
+- **Web deletion URL for Google** — page written at `public/delete-account.html` (bilingual; explains in-app deletion and email requests to Ronny). **Still needs hosting** at a public URL, which then goes in the Play Console's Data safety → account deletion field.
+- **Email deletion requests**: the page promises deletion within 30 days plus a confirmation email. To process one, find the user in Supabase → Authentication → Users, then in the SQL editor run `select public._delete_client('<user id>');` (frees their upcoming spots, then deletes). Do not delete the user straight from the Auth dashboard — that skips the waitlist promotion.
+- When online payment is built, check whether `pass_orders` must be kept for tax/accounting after a client is deleted (anonymise instead of cascade-deleting).
 - Sign in with Apple is only required if we add a third-party social login (Google, Facebook…). Email + password alone does not need it.
 
 **Privacy & legal**
@@ -112,6 +114,8 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0007_staff_functions.sql` | `get_managed_classes`, `get_class_roster`, `mark_attendance` |
 | `0008_payments_push.sql` | `profiles.push_token` (still used) + post-lesson payment objects (dropped in 0009) |
 | `0009_passes_credits.sql` | Drops `payments` and the post-lesson flow; adds passes, orders, ledger, settings; rewrites `book_class` / `cancel_booking`; removes client direct writes on `bookings` |
+| `0010_profiles_column_grants.sql` | API users can only update `display_name`, `preferred_language`, `push_token` on `profiles` (previously a client could set their own `role`) |
+| `0011_account_deletion.sql` | `delete_my_account()` + `_delete_client()`; `credit_ledger.created_by` / `client_passes.granted_by` → `ON DELETE SET NULL` |
 
 | Table | Key columns |
 |---|---|
@@ -133,8 +137,9 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `get_my_balance()` | any signed-in user | `credits`, `unlimited_until`, `next_expiry`, `cancel_cutoff_hours` |
 | `get_clients_overview()` | staff | Every client with their balance |
 | `fulfill_pass_order(order_id, provider_ref)` | service role | Marks an order paid and grants the pass (for the future IPN function) |
+| `delete_my_account()` | clients only | Cancels upcoming bookings (promoting waitlists), then deletes the auth user; staff get `staff_account` |
 
-Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`) are internal helpers with EXECUTE revoked from API roles.
+Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`, `_delete_client`) are internal helpers with EXECUTE revoked from API roles.
 
 Role assignment: new sign-ups default to `client`. Pre-seeded roles are stored in `public.role_grants (email, role)` and applied automatically by the `handle_new_user` trigger on first sign-up.
 
@@ -312,7 +317,7 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 
 ### Not done yet
 
-- **Store-readiness items** (see "App Store & Play Store readiness"): in-app account deletion + web deletion URL, privacy policy, terms of use, privacy labels / Data safety, demo account
+- **Store-readiness items** (see "App Store & Play Store readiness"): host `public/delete-account.html`, privacy policy, terms of use, privacy labels / Data safety, demo account
 - Studio WhatsApp group link, Instagram and Facebook: add to `src/config.ts` (`STUDIO_CONTACT`) when they exist
 - Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)

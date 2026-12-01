@@ -57,6 +57,35 @@ The seam is already in place:
 
 ---
 
+## App Store & Play Store readiness — keep in mind for every feature
+
+The app will be submitted to the **Apple App Store** and **Google Play** soon. Anything Apple or Google requires of an app with user accounts and payments must be in the app. When building or changing any feature, check it against this list, and flag anything a store reviewer would reject.
+
+**Accounts**
+- **In-app account deletion** (Apple 5.1.1(v), Google Play). The user must be able to start deleting their account from inside the app, not just "email us". It must remove the `auth.users` row and personal data, not just deactivate. Decide what happens to `credit_ledger` / `bookings` rows (anonymise rather than delete if needed for records) and to remaining pass credits (warn the user before deletion).
+- **Google also requires a web URL** where users can request account deletion without the app. It goes in the Play Console listing.
+- Sign in with Apple is only required if we add a third-party social login (Google, Facebook…). Email + password alone does not need it.
+
+**Privacy & legal**
+- A **privacy policy**, reachable from inside the app (Profile) **and** as a public URL in both store listings.
+- **Terms of use**, including the pass, refund and cancellation rules.
+- Apple **App Privacy** labels and the Google Play **Data safety** form must match what we actually collect: email, name, push token, booking and purchase history.
+- Permission prompts must have clear purpose strings (notifications now; camera or photos if we ever add an avatar upload).
+- `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` is already set in `app.json`.
+
+**Payments**
+- Passes pay for **in-person classes**. That counts as a physical service consumed outside the app, so Apple (3.1.3(e)) and Google allow an external payment provider instead of In-App Purchase / Play Billing. Keep it that way: never sell digital content (videos, online classes) through the external provider. If online classes are ever added, they need IAP / Play Billing.
+- Prices, what each pass includes, validity and the refund/cancellation policy must be shown clearly **before** purchase.
+- Purchase history and receipts should be visible to the user (Profile → Pass History).
+
+**Review & quality**
+- No placeholder screens, dead buttons or "coming soon" features that look broken (Apple 2.1). The "pay at the studio" notice is acceptable as long as it reads as intentional.
+- A working **support contact** in the app (Help & Support) and a support URL in the listings.
+- A **demo client account** with an active pass, provided to the reviewers in App Store Connect / Play Console.
+- Store assets: icon, screenshots (Hebrew + English), description, age rating questionnaire.
+
+---
+
 ## Backend Architecture
 
 **Supabase** is the only backend:
@@ -283,6 +312,8 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 
 ### Not done yet
 
+- **Store-readiness items** (see "App Store & Play Store readiness"): in-app account deletion + web deletion URL, privacy policy, terms of use, privacy labels / Data safety, demo account
+- Studio WhatsApp group link, Instagram and Facebook: add to `src/config.ts` (`STUDIO_CONTACT`) when they exist
 - Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)
 - Push to a client when promoted from the waitlist

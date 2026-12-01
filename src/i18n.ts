@@ -89,6 +89,12 @@ export interface Translations {
   attended: string;
   addClass: string;
   noManagedClasses: string;
+  addClassHint: string;
+  recentClasses: string;
+  cancelClass: string;
+  cancelClassConfirm: (title: string, when: string, booked: number) => string;
+  saveChanges: string;
+  capacityBelowBooked: (n: string) => string;
   saveClass: string;
   classTitleLabel: string;
   categoryLabel: string;
@@ -241,6 +247,14 @@ export const translations: Translations = {
   attended: 'Attended',
   addClass: 'Add Class',
   noManagedClasses: 'No upcoming classes',
+  addClassHint: 'Tap + to schedule one',
+  recentClasses: 'Recent — last 7 days',
+  cancelClass: 'Cancel Class',
+  cancelClassConfirm: (title, when, booked) =>
+    `Cancel "${title}" on ${when}?` +
+    (booked > 0 ? `\n\n${booked === 1 ? '1 booked client' : `${booked} booked clients`} will get the lesson back.` : ''),
+  saveChanges: 'Save Changes',
+  capacityBelowBooked: (n) => `Capacity can't be lower than the ${n} clients already booked.`,
   saveClass: 'Save Class',
   classTitleLabel: 'Class Title',
   categoryLabel: 'Category',

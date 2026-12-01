@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, Icon, PillButton, PassRow } from '@/src/components';
+import { Card, Icon, PillButton, PassRow, LedgerList } from '@/src/components';
 import { colors, spacing, fontSize, fonts } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { useAuth } from '@/src/lib/auth';
 import { supabase } from '@/src/lib/supabase';
-import { formatDate } from '@/src/hooks/useBalance';
 import { useClientPasses, useLedger, usePassProducts, type PassProduct } from '@/src/hooks/usePasses';
 
 export default function ClientDetailScreen() {
@@ -134,32 +133,7 @@ export default function ClientDetailScreen() {
             )}
 
             <Text style={[styles.sectionLabel, styles.sectionGap]}>{t.history}</Text>
-            {ledger.length === 0 ? (
-              <Card style={styles.empty}>
-                <Text style={styles.muted}>{t.noHistory}</Text>
-              </Card>
-            ) : (
-              <Card style={styles.listCard}>
-                {ledger.map((entry, i) => (
-                  <View key={entry.id}>
-                    {i > 0 && <View style={styles.divider} />}
-                    <View style={styles.ledgerRow}>
-                      <View style={styles.rowBody}>
-                        <Text style={styles.rowTitle}>{t.ledgerReason[entry.reason] ?? entry.reason}</Text>
-                        <Text style={styles.rowMeta}>
-                          {formatDate(entry.createdAt)}{entry.note ? ` · ${entry.note}` : ''}
-                        </Text>
-                      </View>
-                      {entry.delta !== 0 && (
-                        <Text style={[styles.delta, entry.delta > 0 && styles.deltaPlus]}>
-                          {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                ))}
-              </Card>
-            )}
+            <LedgerList entries={ledger} />
           </>
         )}
       </View>
@@ -204,10 +178,7 @@ const styles = StyleSheet.create({
   pickRow: { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
   pickCancel: { padding: spacing[3], alignItems: 'center' },
   pickCancelText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fgMuted },
-  ledgerRow: { flexDirection: 'row', alignItems: 'center', padding: spacing[4], gap: spacing[3] },
   rowBody: { flex: 1 },
   rowTitle: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
   rowMeta: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: 2 },
-  delta: { fontFamily: fonts.sansSb, fontSize: 15, color: colors.fgMuted },
-  deltaPlus: { color: colors.primary },
 });

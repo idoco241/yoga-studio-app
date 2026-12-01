@@ -8,7 +8,7 @@ import { supabase } from './supabase';
 // Request push permission and store token in profiles.push_token.
 // Remote push only works in EAS builds (not Expo Go) — the token is saved
 // regardless so the code path is exercised during development.
-async function registerPushToken(userId: string) {
+export async function registerPushToken(userId: string) {
   if (Platform.OS === 'web') return;
   try {
     const { status: existing } = await Notifications.getPermissionsAsync();
@@ -46,6 +46,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: AuthError | null; needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -55,6 +56,7 @@ const AuthContext = createContext<AuthContextValue>({
   signIn: async () => ({ error: null }),
   signUp: async () => ({ error: null, needsConfirmation: false }),
   signOut: async () => {},
+  refreshProfile: async () => {},
 });
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
@@ -112,8 +114,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
   }
 
+  async function refreshProfile() {
+    if (session) setProfile(await fetchProfile(session.user.id));
+  }
+
   return (
-    <AuthContext.Provider value={{ session, profile, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ session, profile, loading, signIn, signUp, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

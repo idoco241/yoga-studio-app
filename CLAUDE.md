@@ -118,6 +118,7 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0009_passes_credits.sql` | Drops `payments` and the post-lesson flow; adds passes, orders, ledger, settings; rewrites `book_class` / `cancel_booking`; removes client direct writes on `bookings` |
 | `0010_profiles_column_grants.sql` | API users can only update `display_name`, `preferred_language`, `push_token` on `profiles` (previously a client could set their own `role`) |
 | `0011_account_deletion.sql` | `delete_my_account()` + `_delete_client()`; `credit_ledger.created_by` / `client_passes.granted_by` → `ON DELETE SET NULL` |
+| `0012_capacity_change.sql` | Trigger on `classes.max_capacity`: refuses going below confirmed bookings (`capacity_below_confirmed`), promotes the waitlist when raised |
 
 | Table | Key columns |
 |---|---|
@@ -325,5 +326,4 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 - Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)
 - Push to a client when promoted from the waitlist
-- Promoting waitlisters when staff raise a class's capacity in the edit screen
 - i18n polish — Hebrew translations audit, RTL check on all new screens, auto-detect device locale

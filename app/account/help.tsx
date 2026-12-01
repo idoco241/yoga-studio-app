@@ -19,9 +19,12 @@ export default function HelpScreen() {
   ];
 
   const contacts: { icon: IoniconName; label: string; url: string }[] = [];
-  if (STUDIO_CONTACT.phone) contacts.push({ icon: 'call-outline', label: t.contactCall, url: `tel:${STUDIO_CONTACT.phone}` });
-  if (STUDIO_CONTACT.whatsapp) contacts.push({ icon: 'logo-whatsapp', label: t.contactWhatsapp, url: `https://wa.me/${STUDIO_CONTACT.whatsapp}` });
-  if (STUDIO_CONTACT.email) contacts.push({ icon: 'mail-outline', label: t.contactEmail, url: `mailto:${STUDIO_CONTACT.email}` });
+  const { name, phone, email, whatsappGroup, instagram, facebook } = STUDIO_CONTACT;
+  if (phone) contacts.push({ icon: 'call-outline', label: t.contactCall(name), url: `tel:${phone}` });
+  if (email) contacts.push({ icon: 'mail-outline', label: t.contactEmail(name), url: `mailto:${email}` });
+  if (whatsappGroup) contacts.push({ icon: 'logo-whatsapp', label: t.contactWhatsappGroup, url: whatsappGroup });
+  if (instagram) contacts.push({ icon: 'logo-instagram', label: 'Instagram', url: instagram });
+  if (facebook) contacts.push({ icon: 'logo-facebook', label: 'Facebook', url: facebook });
 
   return (
     <SubScreen title={t.profileMenu.help}>

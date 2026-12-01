@@ -45,9 +45,9 @@ export interface Translations {
   helpCancelQ: string;
   helpCancelA: (hours: number) => string;
   contactStudio: string;
-  contactCall: string;
-  contactWhatsapp: string;
-  contactEmail: string;
+  contactCall: (name: string) => string;
+  contactEmail: (name: string) => string;
+  contactWhatsappGroup: string;
   contactAtStudio: string;
   signIn: string;
   signUp: string;
@@ -163,9 +163,9 @@ export const translations: Translations = {
   helpCancelA: (hours) =>
     `Yes, from My Bookings. Cancel at least ${hours} hours before the class and the lesson returns to your pass; later cancellations use the lesson.`,
   contactStudio: 'Contact the studio',
-  contactCall: 'Call',
-  contactWhatsapp: 'WhatsApp',
-  contactEmail: 'Email',
+  contactCall: (name) => `Call ${name}`,
+  contactEmail: (name) => `Email ${name}`,
+  contactWhatsappGroup: 'Studio WhatsApp group',
   contactAtStudio: 'Ask us at the studio before or after class.',
   signIn: 'Sign In',
   signUp: 'Sign Up',

@@ -8,6 +8,13 @@ export interface Translations {
   classesThisWeek: string;
   viewAllBookings: string;
   noClassesThisWeek: string;
+  upcoming: string;
+  past: string;
+  noUpcoming: string;
+  confirmed: string;
+  details: string;
+  showAllPast: (n: number) => string;
+  showLess: string;
   manageClasses: string;
   waitlist: string;
   classBooked: string;
@@ -125,6 +132,13 @@ export const translations: Translations = {
   classesThisWeek: 'Your Classes This Week',
   viewAllBookings: 'View All Bookings',
   noClassesThisWeek: 'No classes booked for the next 7 days',
+  upcoming: 'Upcoming',
+  past: 'Past',
+  noUpcoming: 'No upcoming classes',
+  confirmed: 'Confirmed',
+  details: 'Details',
+  showAllPast: (n) => `Show all ${n} past classes`,
+  showLess: 'Show less',
   manageClasses: 'Manage Classes',
   waitlist: 'Waitlist',
   classBooked: 'Class booked!',

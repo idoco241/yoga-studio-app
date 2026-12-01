@@ -10,6 +10,8 @@ export interface MyBooking {
   instructor: string;
   scheduledAt: Date;
   durationMinutes: number;
+  /** Marked by staff on the roster (false also means "not marked yet") */
+  attended: boolean;
 }
 
 export function useMyBookings() {
@@ -27,7 +29,7 @@ export function useMyBookings() {
     const { data: rows, error: err } = await supabase
       .from('bookings')
       .select(`
-        id, class_id, status,
+        id, class_id, status, attended,
         classes(title, scheduled_at, duration_minutes,
           profiles!instructor_id(display_name))
       `)
@@ -46,6 +48,7 @@ export function useMyBookings() {
       instructor: row.classes?.profiles?.display_name ?? '',
       scheduledAt: new Date(row.classes?.scheduled_at),
       durationMinutes: row.classes?.duration_minutes ?? 0,
+      attended: row.attended === true,
     })).sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
 
     setData(bookings);

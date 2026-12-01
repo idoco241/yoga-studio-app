@@ -7,13 +7,7 @@ import { useLocale } from '@/src/i18n';
 import { useMyBookings, type MyBooking } from '@/src/hooks/useMyBookings';
 import { supabase } from '@/src/lib/supabase';
 import { useBalance, isRefundable } from '@/src/hooks/useBalance';
-
-function formatDateTime(date: Date): string {
-  return date.toLocaleString('he-IL', {
-    weekday: 'short', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  });
-}
+import { formatDateTime } from '@/src/lib/format';
 
 function BookingCard({ booking, onCancel, onViewClass, cancelLabel, rescheduleLabel, withFn }: {
   booking: MyBooking;

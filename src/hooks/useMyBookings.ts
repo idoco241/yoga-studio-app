@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/auth';
 
 export interface MyBooking {
   id: string;
@@ -12,11 +13,14 @@ export interface MyBooking {
 }
 
 export function useMyBookings() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
   const [data, setData] = useState<MyBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!userId) return;
     setLoading(true);
     setError(null);
 
@@ -27,6 +31,8 @@ export function useMyBookings() {
         classes(title, scheduled_at, duration_minutes,
           profiles!instructor_id(display_name))
       `)
+      // RLS lets staff read every booking, so always scope to the signed-in user
+      .eq('client_id', userId)
       .in('status', ['confirmed', 'waitlist'])
       .order('created_at', { ascending: false });
 
@@ -44,7 +50,7 @@ export function useMyBookings() {
 
     setData(bookings);
     setLoading(false);
-  }, []);
+  }, [userId]);
 
   useEffect(() => { load(); }, [load]);
 

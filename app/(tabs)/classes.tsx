@@ -5,6 +5,8 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { classImageSource } from '@/src/lib/classImages';
 import { PillButton, Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale, type Translations } from '@/src/i18n';
@@ -42,7 +44,11 @@ function sectionLabel(date: Date, today: Date): string {
   return date.toLocaleDateString('he-IL', { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-function ClassThumb({ idx, size = 96 }: { idx: number; size?: number }) {
+function ClassThumb({ idx, imageUrl, size = 96 }: { idx: number; imageUrl: string | null; size?: number }) {
+  const source = classImageSource(imageUrl);
+  if (source) {
+    return <Image source={source} style={[styles.thumb, { width: size, height: size }]} contentFit="cover" />;
+  }
   return (
     <View style={[
       styles.thumb,
@@ -64,7 +70,7 @@ function ClassCard({ cls, t, now, canBook, onPress }: {
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
       <Card style={styles.classCard}>
-        <ClassThumb idx={cls.id.charCodeAt(0) % 4} />
+        <ClassThumb idx={cls.id.charCodeAt(0) % 4} imageUrl={cls.imageUrl} />
         <View style={styles.classDetails}>
           <Text style={styles.className}>{cls.title}</Text>
           <Text style={styles.classMeta}>{formatTime(cls.scheduledAt)} · {t.minutes(cls.durationMinutes)}</Text>

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { classImageSource } from '@/src/lib/classImages';
 import { PillButton, Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
@@ -14,6 +16,7 @@ interface ClassDetail {
   title: string;
   description: string | null;
   category: string;
+  imageUrl: string | null;
   scheduledAt: Date;
   durationMinutes: number;
   maxCapacity: number;
@@ -52,6 +55,7 @@ export default function ClassDetailScreen() {
       title: row.title,
       description: row.description ?? null,
       category: row.category,
+      imageUrl: row.image_url ?? null,
       scheduledAt: new Date(row.scheduled_at),
       durationMinutes: row.duration_minutes,
       maxCapacity: row.max_capacity,
@@ -178,8 +182,13 @@ export default function ClassDetailScreen() {
         <Text style={styles.backLabel}>Back</Text>
       </TouchableOpacity>
 
-      {/* Hero thumb */}
-      <View style={styles.hero} />
+      {/* Class picture (chosen by staff in the class form) */}
+      {(() => {
+        const source = classImageSource(cls.imageUrl);
+        return source
+          ? <Image source={source} style={styles.hero} contentFit="cover" transition={150} />
+          : <View style={styles.hero} />;
+      })()}
 
       <View style={styles.body}>
         {/* Category pill */}
@@ -302,6 +311,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#D3C2A4',
     marginHorizontal: spacing[6],
     borderRadius: radii.md,
+    overflow: 'hidden',
   },
 
   body: { padding: spacing[6] },

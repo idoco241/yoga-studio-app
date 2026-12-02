@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KEYBOARD_OFFSET } from '@/src/lib/keyboard';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Icon } from '@/src/components';
@@ -52,11 +54,13 @@ export default function ClientsScreen() {
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.scroll}
       contentContainerStyle={{ paddingBottom: bottomPad }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      bottomOffset={KEYBOARD_OFFSET}
     >
       <TouchableOpacity style={[styles.back, { paddingTop: topPad }]} onPress={() => router.back()}>
         <Icon name="chevron-left" size={22} color={colors.fg} />
@@ -122,7 +126,7 @@ export default function ClientsScreen() {
           </Card>
         )}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

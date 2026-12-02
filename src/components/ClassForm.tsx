@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TextInput, TouchableOpacity,
+  View, Text, TextInput, TouchableOpacity,
   ActivityIndicator, StyleSheet, Platform, Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KEYBOARD_OFFSET } from '../lib/keyboard';
 import { PillButton } from './PillButton';
 import { Icon } from './Icon';
 import { colors, spacing, fontSize, fonts, radii } from '../theme';
@@ -136,11 +138,13 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
   }
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.scroll}
       contentContainerStyle={{ paddingBottom: bottomPad }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      bottomOffset={KEYBOARD_OFFSET}
     >
       <TouchableOpacity style={[styles.back, { paddingTop: topPad }]} onPress={() => router.back()}>
         <Icon name="chevron-left" size={22} color={colors.fg} />
@@ -285,7 +289,7 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
           {submitLabel}
         </PillButton>
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

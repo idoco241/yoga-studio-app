@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
+import { KeyboardProvider, KeyboardToolbar } from 'react-native-keyboard-controller';
 import { AuthProvider, useAuth } from '@/src/lib/auth';
 import {
   Inter_300Light,
@@ -46,11 +47,13 @@ export default function RootLayout() {
   });
 
   return (
-    <AuthProvider>
-      <LocaleContext.Provider value={{ t: translations }}>
-        <RootLayoutInner fontsLoaded={fontsLoaded} />
-      </LocaleContext.Provider>
-    </AuthProvider>
+    <KeyboardProvider>
+      <AuthProvider>
+        <LocaleContext.Provider value={{ t: translations }}>
+          <RootLayoutInner fontsLoaded={fontsLoaded} />
+        </LocaleContext.Provider>
+      </AuthProvider>
+    </KeyboardProvider>
   );
 }
 
@@ -72,5 +75,11 @@ function RootLayoutInner({ fontsLoaded }: { fontsLoaded: boolean }) {
 
   if (!fontsLoaded || authLoading) return null;
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <>
+      <Stack screenOptions={{ headerShown: false }} />
+      {/* Bar above the keyboard on every screen: Done closes it, arrows move between fields */}
+      <KeyboardToolbar />
+    </>
+  );
 }

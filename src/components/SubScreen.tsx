@@ -1,4 +1,6 @@
-import { ScrollView, View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KEYBOARD_OFFSET } from '../lib/keyboard';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './Icon';
@@ -11,11 +13,13 @@ export function SubScreen({ title, children }: { title: string; children: React.
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
       style={styles.scroll}
       contentContainerStyle={{ paddingBottom: bottomPad }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      bottomOffset={KEYBOARD_OFFSET}
     >
       <TouchableOpacity style={[styles.back, { paddingTop: insets.top + spacing[4] }]} onPress={() => router.back()}>
         <Icon name="chevron-left" size={22} color={colors.fg} />
@@ -25,7 +29,7 @@ export function SubScreen({ title, children }: { title: string; children: React.
         <Text style={styles.title}>{title}</Text>
         {children}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

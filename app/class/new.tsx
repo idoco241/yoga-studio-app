@@ -13,6 +13,7 @@ export default function NewClassScreen() {
       duration_minutes: v.durationMinutes,
       max_capacity: v.maxCapacity,
       instructor_id: v.instructorId,
+      image_url: v.imageUrl,
     });
     return error ? error.message : null;
   }

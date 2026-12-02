@@ -6,6 +6,8 @@ import {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import * as ImagePicker from 'expo-image-picker';
+import { Image } from 'expo-image';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { KEYBOARD_OFFSET } from '../lib/keyboard';
 import { PillButton } from './PillButton';
@@ -15,6 +17,7 @@ import { useLocale } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useClassPresets } from '../hooks/useClassPresets';
+import { PRESET_IMAGES, DEFAULT_CLASS_IMAGE, classImageSource, isPresetImage, uploadClassImage } from '../lib/classImages';
 
 /** Defaults for a new class */
 const DEFAULT_DURATION_MIN = 90;
@@ -63,6 +66,8 @@ export interface ClassFormValues {
   durationMinutes: number;
   maxCapacity: number;
   instructorId: string;
+  /** 'preset:N', an uploaded photo's URL, or null */
+  imageUrl: string | null;
 }
 
 /**
@@ -104,6 +109,33 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit, headerRig
   const [duration, setDuration] = useState(String(initial?.durationMinutes ?? DEFAULT_DURATION_MIN));
   const [capacity, setCapacity] = useState(String(initial?.maxCapacity ?? DEFAULT_CAPACITY));
   const [saving, setSaving] = useState(false);
+
+  // Picture: a preset, an already-uploaded URL, or a photo just picked from the phone
+  // (uploaded when the class is saved)
+  const [image, setImage] = useState<string | null>(
+    initial ? (initial.imageUrl ?? null) : DEFAULT_CLASS_IMAGE
+  );
+  const [picked, setPicked] = useState<{ uri: string; mimeType?: string | null } | null>(null);
+  // The photo tile shown next to the presets: the one just picked, or the class's uploaded one
+  const ownPhotoUri = picked?.uri ?? (image && !isPresetImage(image) ? image : null);
+  const previewSource = picked ? { uri: picked.uri } : classImageSource(image);
+
+  async function pickFromGallery() {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [16, 10],
+      quality: 0.7,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    setPicked({ uri: asset.uri, mimeType: asset.mimeType });
+  }
+
+  function choosePreset(key: string) {
+    setPicked(null);
+    setImage(key);
+  }
 
   const [staffList, setStaffList] = useState<StaffProfile[]>([]);
   const [instructorId, setInstructorId] = useState<string | null>(initial?.instructorId ?? null);
@@ -161,6 +193,20 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit, headerRig
     if (!effectiveCategory) { Alert.alert('Missing field', 'Please choose a category.'); return; }
     if (!instructorId) { Alert.alert('Missing field', 'Please select an instructor.'); return; }
     setSaving(true);
+    let imageUrl = image;
+    if (picked) {
+      try {
+        imageUrl = await uploadClassImage(picked.uri, picked.mimeType);
+      } catch (e: any) {
+        setSaving(false);
+        Alert.alert('Error', `${t.imageUploadFailed}
+${e?.message ?? ''}`);
+        return;
+      }
+      // Saved now: keep the uploaded URL so a failed save doesn't upload it again
+      setPicked(null);
+      setImage(imageUrl);
+    }
     const error = await onSubmit({
       title: title.trim(),
       category: effectiveCategory,
@@ -168,6 +214,7 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit, headerRig
       durationMinutes: parseInt(duration, 10) || DEFAULT_DURATION_MIN,
       maxCapacity: parseInt(capacity, 10) || DEFAULT_CAPACITY,
       instructorId,
+      imageUrl,
     });
     setSaving(false);
     if (error) { Alert.alert('Error', error); return; }
@@ -259,6 +306,40 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit, headerRig
               </TouchableOpacity>
             );
           })}
+        </View>
+
+        {/* Picture shown to clients on the class page and in the Classes list */}
+        <Text style={styles.label}>{t.imageLabel}</Text>
+        <View style={styles.preview}>
+          {previewSource
+            ? <Image source={previewSource} style={styles.previewImage} contentFit="cover" transition={150} />
+            : <Icon name="image-outline" size={28} color={colors.fgMuted} />}
+        </View>
+        <View style={styles.imageRow}>
+          {PRESET_IMAGES.map((p) => {
+            const active = !picked && image === p.key;
+            return (
+              <TouchableOpacity
+                key={p.key}
+                style={[styles.imageTile, active && styles.imageTileActive]}
+                onPress={() => choosePreset(p.key)}
+              >
+                <Image source={p.source} style={styles.imageTileImg} contentFit="cover" />
+              </TouchableOpacity>
+            );
+          })}
+          {ownPhotoUri && (
+            <TouchableOpacity
+              style={[styles.imageTile, styles.imageTileActive]}
+              onPress={pickFromGallery}
+            >
+              <Image source={{ uri: ownPhotoUri }} style={styles.imageTileImg} contentFit="cover" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={[styles.imageTile, styles.galleryTile]} onPress={pickFromGallery}>
+            <Icon name="images-outline" size={18} color={colors.primary} />
+            <Text style={styles.galleryText}>{t.fromGallery}</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Date */}
@@ -397,6 +478,36 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   inputText: { fontSize: fontSize.sm, color: colors.fg, fontFamily: fonts.sans },
+  preview: {
+    height: 150,
+    borderRadius: radii.md,
+    backgroundColor: colors.muted,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing[2],
+  },
+  previewImage: { width: '100%', height: '100%' },
+  imageRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  imageTile: {
+    width: 64, height: 48,
+    borderRadius: radii.sm,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  imageTileActive: { borderColor: colors.primary },
+  imageTileImg: { width: '100%', height: '100%' },
+  galleryTile: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  galleryText: { fontSize: 9, fontFamily: fonts.sansMd, color: colors.primary },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'baseline',

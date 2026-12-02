@@ -18,7 +18,7 @@ export default function EditClassScreen() {
   useEffect(() => {
     supabase
       .from('classes')
-      .select('title, category, scheduled_at, duration_minutes, max_capacity, instructor_id')
+      .select('title, category, scheduled_at, duration_minutes, max_capacity, instructor_id, image_url')
       .eq('id', id)
       .single()
       .then(({ data: cls }) => {
@@ -30,6 +30,7 @@ export default function EditClassScreen() {
           durationMinutes: cls.duration_minutes,
           maxCapacity: cls.max_capacity,
           instructorId: cls.instructor_id,
+          imageUrl: cls.image_url ?? null,
         });
       });
     // For the delete confirmation ("N clients will get their lesson back")
@@ -70,6 +71,7 @@ export default function EditClassScreen() {
       duration_minutes: v.durationMinutes,
       max_capacity: v.maxCapacity,
       instructor_id: v.instructorId,
+      image_url: v.imageUrl,
     }).eq('id', id);
     if (!error) return null;
     // Raised by the capacity trigger (0012) when capacity < confirmed bookings

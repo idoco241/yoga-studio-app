@@ -161,6 +161,9 @@ export interface Translations {
   removeInstructor: string;
   removeInstructorConfirm: (name: string) => string;
   instructorHasClasses: (count: string) => string;
+  imageLabel: string;
+  fromGallery: string;
+  imageUploadFailed: string;
 }
 
 export const translations: Translations = {
@@ -354,6 +357,9 @@ export const translations: Translations = {
   removeInstructorConfirm: (name) => `${name} will become a regular client again.`,
   instructorHasClasses: (count) =>
     `This instructor still teaches ${count} upcoming ${count === '1' ? 'class' : 'classes'}. Give them to another instructor (or cancel them) first.`,
+  imageLabel: 'Picture',
+  fromGallery: 'Phone',
+  imageUploadFailed: "The photo couldn't be uploaded. Check the connection and try again.",
 };
 
 export interface LocaleContextValue {

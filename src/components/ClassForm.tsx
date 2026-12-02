@@ -19,6 +19,11 @@ import { useClassPresets } from '../hooks/useClassPresets';
 /** Defaults for a new class */
 const DEFAULT_DURATION_MIN = 90;
 const DEFAULT_CAPACITY = 10;
+const DEFAULT_TITLE = 'Yoga';
+const DEFAULT_CATEGORY = 'Group Yoga';
+/** Private lessons are shorter: picking a category with "private" in its name sets 60 minutes. */
+const PRIVATE_DURATION_MIN = 60;
+const isPrivate = (category: string) => /private/i.test(category);
 
 /**
  * iOS draws the picker inside the form. Put it on a dark panel with white
@@ -72,12 +77,13 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
   const { t } = useLocale();
   const { profile } = useAuth();
 
-  const [title, setTitle] = useState(initial?.title ?? '');
+  const [title, setTitle] = useState(initial?.title ?? DEFAULT_TITLE);
   const [category, setCategory] = useState<string>(initial?.category ?? '');
   const { categories, titles } = useClassPresets();
 
-  // A new class starts in the first category once the presets load
-  const effectiveCategory = category || categories[0]?.name || '';
+  // A new class starts in Group Yoga (or the first category if it was renamed) once the presets load
+  const defaultCategory = categories.find((c) => c.name === DEFAULT_CATEGORY)?.name ?? categories[0]?.name ?? '';
+  const effectiveCategory = category || defaultCategory;
   // Keep an edited class's category selectable even if its preset was deleted
   const categoryOptions = categories.map((c) => c.name);
   if (effectiveCategory && !categoryOptions.includes(effectiveCategory)) categoryOptions.push(effectiveCategory);
@@ -128,6 +134,17 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
   function toggleTimePicker() {
     setShowDatePicker(false);
     setShowTimePicker((open) => !open);
+  }
+
+  function chooseCategory(name: string) {
+    setCategory(name);
+    // Private lesson → 60 min; back to another category → the normal 90 min,
+    // unless the duration was changed by hand in the meantime
+    if (isPrivate(name)) {
+      setDuration(String(PRIVATE_DURATION_MIN));
+    } else if (duration === String(PRIVATE_DURATION_MIN) && isPrivate(effectiveCategory)) {
+      setDuration(String(DEFAULT_DURATION_MIN));
+    }
   }
 
   const openPresets = () => router.push('/presets' as any);
@@ -229,7 +246,7 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
               <TouchableOpacity
                 key={name}
                 style={[styles.pill, active && styles.pillActive]}
-                onPress={() => setCategory(name)}
+                onPress={() => chooseCategory(name)}
               >
                 <Text style={[styles.pillText, active && styles.pillTextActive]}>{name}</Text>
               </TouchableOpacity>

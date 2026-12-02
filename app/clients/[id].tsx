@@ -24,6 +24,7 @@ export default function ClientDetailScreen() {
 
   const [picking, setPicking] = useState(false);
   const [granting, setGranting] = useState(false);
+  const [promoting, setPromoting] = useState(false);
 
   const clientName = name || '';
 
@@ -48,6 +49,22 @@ export default function ClientDetailScreen() {
     setPicking(false);
     refetchPasses();
     refetchLedger();
+  }
+
+  function confirmMakeInstructor() {
+    Alert.alert(t.makeInstructor + '?', t.makeInstructorConfirm(clientName), [
+      { text: t.cancel, style: 'cancel' },
+      { text: t.makeInstructor, onPress: makeInstructor },
+    ]);
+  }
+
+  async function makeInstructor() {
+    setPromoting(true);
+    const { error: err } = await supabase.rpc('owner_set_role', { p_user_id: id, p_role: 'instructor' });
+    setPromoting(false);
+    if (err) { Alert.alert('Error', err.message); return; }
+    // Back to Users, where they now appear under Instructors
+    router.back();
   }
 
   const loading = passesLoading || ledgerLoading;
@@ -134,6 +151,19 @@ export default function ClientDetailScreen() {
 
             <Text style={[styles.sectionLabel, styles.sectionGap]}>{t.history}</Text>
             <LedgerList entries={ledger} />
+
+            {/* Owner only: turn this client into an instructor */}
+            {canGrant && (
+              <PillButton
+                variant="outline"
+                fullWidth
+                style={styles.sectionGap}
+                onPress={confirmMakeInstructor}
+                loading={promoting}
+              >
+                {t.makeInstructor}
+              </PillButton>
+            )}
           </>
         )}
       </View>

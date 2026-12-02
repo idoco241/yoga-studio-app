@@ -148,6 +148,19 @@ export interface Translations {
   history: string;
   noHistory: string;
   ledgerReason: Record<string, string>;
+  swipeToDelete: string;
+  deleteClass: string;
+  usersTitle: string;
+  staffSection: string;
+  clientsSection: string;
+  roleOwner: string;
+  roleInstructor: string;
+  addInstructorHint: string;
+  makeInstructor: string;
+  makeInstructorConfirm: (name: string) => string;
+  removeInstructor: string;
+  removeInstructorConfirm: (name: string) => string;
+  instructorHasClasses: (count: string) => string;
 }
 
 export const translations: Translations = {
@@ -310,8 +323,8 @@ export const translations: Translations = {
   cancelForfeit: (hours) => `It is less than ${hours} hours before the class, so the lesson credit will not be returned.`,
   cancelWaitlist: 'You will be removed from the waitlist.',
   clientsTitle: 'Clients',
-  clientsAndPasses: 'Clients & Passes',
-  clientsAndPassesSub: 'Balances, history and adding passes',
+  clientsAndPasses: 'Users & Passes',
+  clientsAndPassesSub: 'Clients, instructors, balances and passes',
   searchClients: 'Search clients',
   noClients: 'No clients found',
   addPass: 'Add Pass',
@@ -326,6 +339,21 @@ export const translations: Translations = {
     refund: 'Cancelled — credit returned',
     class_cancelled: 'Class cancelled — credit returned',
   },
+  swipeToDelete: 'Swipe right to delete',
+  deleteClass: 'Delete Class',
+  usersTitle: 'Users',
+  staffSection: 'Instructors',
+  clientsSection: 'Clients',
+  roleOwner: 'Owner',
+  roleInstructor: 'Instructor',
+  addInstructorHint: 'To add an instructor, open a client below and tap "Make Instructor".',
+  makeInstructor: 'Make Instructor',
+  makeInstructorConfirm: (name) =>
+    `${name} will be able to create, edit and cancel classes and see all clients. They will see the Manage tab the next time they open the app.`,
+  removeInstructor: 'Remove',
+  removeInstructorConfirm: (name) => `${name} will become a regular client again.`,
+  instructorHasClasses: (count) =>
+    `This instructor still teaches ${count} upcoming ${count === '1' ? 'class' : 'classes'}. Give them to another instructor (or cancel them) first.`,
 };
 
 export interface LocaleContextValue {

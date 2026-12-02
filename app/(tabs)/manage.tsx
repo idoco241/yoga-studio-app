@@ -108,8 +108,10 @@ function ClassManageCard({
         </TouchableOpacity>
       )}
     >
-      <Pressable onPress={started ? onRoster : onEdit} style={({ pressed }) => pressed && styles.pressed}>
-        <Card style={styles.card}>
+      {/* Press feedback must stay opaque: a see-through card would show the red Delete button behind it */}
+      <Pressable onPress={started ? onRoster : onEdit}>
+        {({ pressed }) => (
+        <Card style={pressed ? { ...styles.card, ...styles.cardPressed } : styles.card}>
           {!started && (
             <View style={styles.editMark} pointerEvents="none">
               <Icon name="pencil" size={13} color={colors.fgMuted} />
@@ -144,6 +146,7 @@ function ClassManageCard({
             {!started && <Text style={styles.swipeHint}>{t.swipeToDelete}</Text>}
           </View>
         </Card>
+        )}
       </Pressable>
     </Swipeable>
   );
@@ -421,7 +424,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   deleteActionText: { fontFamily: fonts.sansMd, fontSize: fontSize.xs, color: '#fff' },
-  pressed: { opacity: 0.7 },
+  cardPressed: { backgroundColor: '#EFEBE6' }, // solid, slightly darker than the card
   card: { padding: spacing[4] },
   editMark: { position: 'absolute', top: spacing[2], right: spacing[2], zIndex: 1 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },

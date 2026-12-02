@@ -21,7 +21,7 @@ Core capabilities:
 | Role | Description | Key Permissions |
 |---|---|---|
 | **Owner (Admin)** | Studio owner | Full access to all scheduling and client data; the only role that can grant passes or change the pass catalog and prices |
-| **Instructor** | Second teacher | Manage ALL lesson scheduling, view all clients, bookings and balances — cannot grant passes |
+| **Instructor** | Teacher (the owner adds/removes them) | Manage ALL lesson scheduling, view all clients, bookings and balances — cannot grant passes |
 | **Client** | Studio member | Hold passes, book classes with their balance, view own schedule, manage own profile |
 
 ---
@@ -30,10 +30,11 @@ Core capabilities:
 
 ### Class Scheduling
 Create, edit, and cancel classes; support for recurring schedules; assign instructor per class.
-New classes default to 90 minutes and 10 spots. The lesson name and category are picked from editable presets (`class_presets`, edited by staff at `app/presets.tsx`, reached from "Edit lists" in the class form); a custom lesson name can also be typed.
+New classes default to the lesson name "Yoga", category "Group Yoga", 90 minutes and 10 spots; choosing a category with "private" in its name sets 60 minutes.
+Manage list: tap a class to edit it (small pencil mark top-right), swipe it right for a red Delete button (needs the `GestureHandlerRootView` in `app/_layout.tsx`); the Edit page has a delete button top-right. Delete always goes through `cancel_class`. Classes that already started can't be edited or deleted — tapping one opens its participants. The lesson name and category are picked from editable presets (`class_presets`, edited by staff at `app/presets.tsx`, reached from "Edit lists" in the class form); a custom lesson name can also be typed.
 
 ### Client Management
-Client profiles, pass balance, booking history.
+Client profiles, pass balance, booking history. Manage → **Users & Passes** (`app/clients/`) lists the instructors on top and the clients below. The owner turns a client into an instructor from the client's page ("Make Instructor") and removes an instructor from the list (`owner_set_role`); an instructor with upcoming classes can't be removed until those classes are reassigned or cancelled. A promoted user sees the Manage tab after reopening the app.
 
 ### Booking / Registration
 Clients book into classes; capacity limits; waitlist. **Attendance is not tracked** (removed at the studio's request); the roster is just a participants list. The old `bookings.attended` column and `mark_attendance()` function still exist in the database but nothing uses them.
@@ -121,6 +122,7 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0011_account_deletion.sql` | `delete_my_account()` + `_delete_client()`; `credit_ledger.created_by` / `client_passes.granted_by` → `ON DELETE SET NULL` |
 | `0012_capacity_change.sql` | Trigger on `classes.max_capacity`: refuses going below confirmed bookings (`capacity_below_confirmed`), promotes the waitlist when raised |
 | `0013_class_presets.sql` | `class_presets` table (staff-editable categories + lesson names); drops the fixed category check; old categories mapped to Group Lesson / Special; renaming a category preset renames it on its classes |
+| `0014_group_yoga_and_roles.sql` | Renames category "Group Lesson" → "Group Yoga" (new default); `owner_set_role()` |
 
 | Table | Key columns |
 |---|---|
@@ -143,6 +145,7 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `get_my_balance()` | any signed-in user | `credits`, `unlimited_until`, `next_expiry`, `cancel_cutoff_hours` |
 | `get_clients_overview()` | staff | Every client with their balance |
 | `fulfill_pass_order(order_id, provider_ref)` | service role | Marks an order paid and grants the pass (for the future IPN function) |
+| `owner_set_role(user_id, role)` | owner only | Client ↔ instructor. Not for owners or yourself; refuses `has_upcoming_classes` (DETAIL = count) when removing an instructor who still teaches |
 | `delete_my_account()` | clients only | Cancels upcoming bookings (promoting waitlists), then deletes the auth user; staff get `staff_account` |
 
 Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`, `_delete_client`) are internal helpers with EXECUTE revoked from API roles.

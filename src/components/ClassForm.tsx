@@ -65,12 +65,16 @@ export interface ClassFormValues {
   instructorId: string;
 }
 
-/** Shared by Add Class and Edit Class. `onSubmit` returns an error message or null. */
-export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
+/**
+ * Shared by Add Class and Edit Class. `onSubmit` returns an error message or null.
+ * `headerRight` sits opposite the Back button (Edit Class puts its delete button there).
+ */
+export function ClassForm({ pageTitle, submitLabel, initial, onSubmit, headerRight }: {
   pageTitle: string;
   submitLabel: string;
   initial?: Partial<ClassFormValues>;
   onSubmit: (values: ClassFormValues) => Promise<string | null>;
+  headerRight?: React.ReactNode;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -179,10 +183,13 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
       keyboardDismissMode="interactive"
       bottomOffset={KEYBOARD_OFFSET}
     >
-      <TouchableOpacity style={[styles.back, { paddingTop: topPad }]} onPress={() => router.back()}>
-        <Icon name="chevron-left" size={22} color={colors.fg} />
-        <Text style={styles.backLabel}>Back</Text>
-      </TouchableOpacity>
+      <View style={[styles.topBar, { paddingTop: topPad }]}>
+        <TouchableOpacity style={styles.back} onPress={() => router.back()}>
+          <Icon name="chevron-left" size={22} color={colors.fg} />
+          <Text style={styles.backLabel}>Back</Text>
+        </TouchableOpacity>
+        {headerRight}
+      </View>
 
       <View style={styles.body}>
         <Text style={styles.pageTitle}>{pageTitle}</Text>
@@ -346,13 +353,14 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
-  back: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'space-between',
     paddingHorizontal: spacing[6],
     paddingBottom: spacing[3],
   },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   backLabel: { fontFamily: fonts.sans, fontSize: fontSize.sm, color: colors.fg },
   body: { padding: spacing[6] },
   pageTitle: {

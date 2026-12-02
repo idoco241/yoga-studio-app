@@ -1,15 +1,19 @@
 import { useState, useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { ClassForm, type ClassFormValues } from '@/src/components';
-import { colors } from '@/src/theme';
+import { View, ActivityIndicator, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ClassForm, Icon, type ClassFormValues } from '@/src/components';
+import { colors, radii } from '@/src/theme';
+import { formatDateTime } from '@/src/lib/format';
 import { useLocale } from '@/src/i18n';
 import { supabase } from '@/src/lib/supabase';
 
 export default function EditClassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { t } = useLocale();
   const [initial, setInitial] = useState<ClassFormValues | null>(null);
+  const [confirmedCount, setConfirmedCount] = useState(0);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     supabase
@@ -28,7 +32,35 @@ export default function EditClassScreen() {
           instructorId: cls.instructor_id,
         });
       });
+    // For the delete confirmation ("N clients will get their lesson back")
+    supabase
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('class_id', id)
+      .eq('status', 'confirmed')
+      .then(({ count }) => setConfirmedCount(count ?? 0));
   }, [id]);
+
+  function confirmDelete() {
+    if (!initial) return;
+    Alert.alert(
+      t.deleteClass,
+      t.cancelClassConfirm(initial.title, formatDateTime(initial.scheduledAt), confirmedCount),
+      [
+        { text: t.cancel, style: 'cancel' },
+        { text: t.delete, style: 'destructive', onPress: deleteClass },
+      ]
+    );
+  }
+
+  async function deleteClass() {
+    setDeleting(true);
+    // cancel_class returns the lesson to every confirmed client before removing the class
+    const { error } = await supabase.rpc('cancel_class', { p_class_id: id });
+    setDeleting(false);
+    if (error) { Alert.alert('Error', error.message); return; }
+    router.back();
+  }
 
   async function save(v: ClassFormValues): Promise<string | null> {
     const { error } = await supabase.from('classes').update({
@@ -55,9 +87,38 @@ export default function EditClassScreen() {
     );
   }
 
-  return <ClassForm pageTitle="Edit Class" submitLabel={t.saveChanges} initial={initial} onSubmit={save} />;
+  const deleteButton = (
+    <TouchableOpacity
+      style={styles.deleteBtn}
+      onPress={confirmDelete}
+      disabled={deleting}
+      hitSlop={8}
+      accessibilityLabel={t.deleteClass}
+    >
+      {deleting
+        ? <ActivityIndicator size="small" color={colors.destructive} />
+        : <Icon name="trash" size={18} color={colors.destructive} />}
+    </TouchableOpacity>
+  );
+
+  return (
+    <ClassForm
+      pageTitle="Edit Class"
+      submitLabel={t.saveChanges}
+      initial={initial}
+      onSubmit={save}
+      headerRight={deleteButton}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
   loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  deleteBtn: {
+    width: 36, height: 36,
+    borderRadius: radii.full,
+    backgroundColor: 'rgba(209, 67, 67, 0.10)', // destructive, faint
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

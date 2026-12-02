@@ -30,12 +30,6 @@ function formatDateTime(date: Date): string {
   });
 }
 
-const CATEGORY_LABEL: Record<string, string> = {
-  yoga: 'Yoga',
-  meditation: 'Meditation',
-  specialty: 'Specialty',
-};
-
 export default function ClassDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -163,7 +157,6 @@ export default function ClassDetailScreen() {
 
   const isFull = cls.confirmedCount >= cls.maxCapacity;
   const alreadyBooked = cls.myBookingStatus === 'confirmed' || cls.myBookingStatus === 'waitlist';
-  const categoryLabel = CATEGORY_LABEL[cls.category] ?? cls.category;
 
   // What booking this class would cost. The server re-checks; this is for display.
   const coveredByUnlimited = balance.unlimitedUntil !== null && balance.unlimitedUntil >= cls.scheduledAt;
@@ -191,7 +184,7 @@ export default function ClassDetailScreen() {
       <View style={styles.body}>
         {/* Category pill */}
         <View style={styles.categoryPill}>
-          <Text style={styles.categoryText}>{categoryLabel}</Text>
+          <Text style={styles.categoryText}>{cls.category}</Text>
         </View>
 
         <Text style={styles.title}>{cls.title}</Text>

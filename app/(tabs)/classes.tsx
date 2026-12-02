@@ -10,6 +10,7 @@ import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale, type Translations } from '@/src/i18n';
 import { useAuth } from '@/src/lib/auth';
 import { useClasses, type ClassRow } from '@/src/hooks/useClasses';
+import { useClassPresets } from '@/src/hooks/useClassPresets';
 import { supabase } from '@/src/lib/supabase';
 
 const PHOTO_COLORS = ['#D3C2A4', '#DDD0BE', '#DECFB4', '#E0D4BA'] as const;
@@ -22,10 +23,6 @@ const INSTRUCTOR_COLORS = [
   { bg: '#C0634A', fg: '#fff' },
   { bg: '#5B7EA6', fg: '#fff' },
 ];
-
-/** Category filter tabs: null = all. Values match classes.category. */
-const CATEGORY_TABS = [null, 'yoga', 'meditation', 'specialty'] as const;
-type CategoryTab = typeof CATEGORY_TABS[number];
 
 const DAY_LABELS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", 'שבת'];
 
@@ -105,7 +102,10 @@ export default function ClassesScreen() {
   const today = useMemo(() => new Date(), []);
   const [dateIdx, setDateIdx] = useState(0);
   const dateScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [tab, setTab] = useState<CategoryTab>(null);
+  // Category filter: null = all, otherwise a category name from the presets
+  const [tab, setTab] = useState<string | null>(null);
+  const { categories } = useClassPresets();
+  const categoryTabs: (string | null)[] = [null, ...categories.map((c) => c.name)];
   const { profile } = useAuth();
   const canBook = profile?.role === 'client';
   const [now, setNow] = useState(() => Date.now());
@@ -233,19 +233,19 @@ export default function ClassesScreen() {
           })}
         </ScrollView>
 
-        <View style={styles.tabs}>
-          {CATEGORY_TABS.map((cat) => {
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {categoryTabs.map((cat) => {
             const active = cat === tab;
             return (
               <TouchableOpacity key={cat ?? 'all'} style={styles.tab} onPress={() => setTab(cat)}>
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {cat ? t.categories[cat] : t.all}
+                  {cat ?? t.all}
                 </Text>
                 {active && <View style={styles.tabUnderline} />}
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {/* Instructor filter — View wrapper hard-constrains height so ScrollView can't expand */}

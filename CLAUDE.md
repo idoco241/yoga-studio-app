@@ -21,7 +21,7 @@ Core capabilities:
 | Role | Description | Key Permissions |
 |---|---|---|
 | **Owner (Admin)** | Studio owner | Full access to all scheduling and client data; the only role that can grant passes or change the pass catalog and prices |
-| **Instructor** | Second teacher | Manage ALL lesson scheduling, view all clients, bookings and balances, mark attendance — cannot grant passes |
+| **Instructor** | Second teacher | Manage ALL lesson scheduling, view all clients, bookings and balances — cannot grant passes |
 | **Client** | Studio member | Hold passes, book classes with their balance, view own schedule, manage own profile |
 
 ---
@@ -30,12 +30,13 @@ Core capabilities:
 
 ### Class Scheduling
 Create, edit, and cancel classes; support for recurring schedules; assign instructor per class.
+New classes default to 90 minutes and 10 spots. The lesson name and category are picked from editable presets (`class_presets`, edited by staff at `app/presets.tsx`, reached from "Edit lists" in the class form); a custom lesson name can also be typed.
 
 ### Client Management
-Client profiles, pass balance, booking history, attendance records.
+Client profiles, pass balance, booking history.
 
 ### Booking / Registration
-Clients book into classes; capacity limits; waitlist; attendance marking by instructor.
+Clients book into classes; capacity limits; waitlist. **Attendance is not tracked** (removed at the studio's request); the roster is just a participants list. The old `bookings.attended` column and `mark_attendance()` function still exist in the database but nothing uses them.
 
 ### Passes & credits (prepaid)
 Payment happens **before** booking, never after a lesson.
@@ -119,11 +120,13 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0010_profiles_column_grants.sql` | API users can only update `display_name`, `preferred_language`, `push_token` on `profiles` (previously a client could set their own `role`) |
 | `0011_account_deletion.sql` | `delete_my_account()` + `_delete_client()`; `credit_ledger.created_by` / `client_passes.granted_by` → `ON DELETE SET NULL` |
 | `0012_capacity_change.sql` | Trigger on `classes.max_capacity`: refuses going below confirmed bookings (`capacity_below_confirmed`), promotes the waitlist when raised |
+| `0013_class_presets.sql` | `class_presets` table (staff-editable categories + lesson names); drops the fixed category check; old categories mapped to Group Lesson / Special; renaming a category preset renames it on its classes |
 
 | Table | Key columns |
 |---|---|
 | `profiles` | extends `auth.users`; `role` (`owner` \| `instructor` \| `client`), `display_name`, `preferred_language`, `push_token` |
-| `classes` | `title`, `description`, `category`, `instructor_id`, `scheduled_at`, `duration_minutes`, `max_capacity`, `location` |
+| `classes` | `title`, `description`, `category` (a category preset's name, as text), `instructor_id`, `scheduled_at`, `duration_minutes`, `max_capacity`, `location` |
+| `class_presets` | `kind` (`category` \| `title`), `name` (unique per kind), `sort_order`; anyone signed in reads, staff write |
 | `bookings` | `class_id`, `client_id`, `status` (`confirmed` \| `waitlist` \| `cancelled`), `attended`, `pass_id` (pass that paid; null on waitlist) |
 | `pass_products` | catalog: `name_he`, `name_en`, `kind` (`single` \| `punch` \| `unlimited`), `credits` (null = unlimited), `validity_days`, `price`, `active`, `sort_order` |
 | `client_passes` | `client_id`, `product_id`, `kind`, `credits_total`, `credits_remaining` (null = unlimited), `expires_at`, `source` (`purchase` \| `staff_grant`), `granted_by`, `order_id` |
@@ -257,6 +260,7 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 
 - `expo-notifications` — push token is registered on login (`src/lib/auth.tsx`); no notifications are sent yet
 - `react-native-webview` — kept for the future payment checkout
+- `react-native-keyboard-controller` — `KeyboardProvider` + one `KeyboardToolbar` (Done button) in `app/_layout.tsx`. **Any screen with a text box must scroll with `KeyboardAwareScrollView`** (`bottomOffset={KEYBOARD_OFFSET}` from `src/lib/keyboard.ts`) so the field stays above the keyboard; `SubScreen` and `ClassForm` already do
 
 **Planned:**
 - Payment provider integration (see "Online payment" above) — last step
@@ -301,8 +305,8 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 
 - Conditional **Manage** tab — visible to `owner` and `instructor` only (`href: null` for clients)
 - `app/(tabs)/manage.tsx` — full 14-day class list; instructor colour badges; instructor filter bar; cancel-class action
-- `app/roster/[classId].tsx` — participant list with per-client attendance checkboxes
-- `app/class/new.tsx` — create-class form (title, category, date/time, duration, capacity, location); sets `instructor_id = auth.uid()`
+- `app/roster/[classId].tsx` — participant list (attendance checkboxes later removed)
+- `app/class/new.tsx` + `app/class/edit/[id].tsx` — thin wrappers around the shared `src/components/ClassForm.tsx`
 - `supabase/migrations/0007_staff_functions.sql` — `get_managed_classes`, `get_class_roster`, `mark_attendance`
 - Both owner and instructor can see all classes, create classes, and view/mark rosters
 

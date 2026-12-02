@@ -8,3 +8,4 @@ export { PassRow } from './PassRow';
 export { SubScreen } from './SubScreen';
 export { LedgerList } from './LedgerList';
 export { ContactList } from './ContactList';
+export { ClassForm, type ClassFormValues } from './ClassForm';

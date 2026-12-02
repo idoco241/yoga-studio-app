@@ -5,7 +5,6 @@ export interface RosterEntry {
   bookingId: string;
   clientName: string;
   status: 'confirmed' | 'waitlist';
-  attended: boolean;
 }
 
 export function useRoster(classId: string) {
@@ -31,7 +30,6 @@ export function useRoster(classId: string) {
             bookingId: r.booking_id,
             clientName: r.client_name ?? '',
             status: r.status as 'confirmed' | 'waitlist',
-            attended: r.attended ?? false,
           }))
         );
         setLoading(false);

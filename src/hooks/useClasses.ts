@@ -10,6 +10,7 @@ export interface ClassRow {
   durationMinutes: number;
   maxCapacity: number;
   category: string;
+  imageUrl: string | null;
   confirmedCount: number;
   myBookingId: string | null;
   myBookingStatus: 'confirmed' | 'waitlist' | 'cancelled' | null;
@@ -52,6 +53,7 @@ export function useClasses(startDate: Date, endDate: Date, category?: string) {
           durationMinutes: row.duration_minutes,
           maxCapacity: row.max_capacity,
           category: row.category,
+          imageUrl: row.image_url ?? null,
           confirmedCount: row.confirmed_count ?? 0,
           myBookingId: row.my_booking_id ?? null,
           myBookingStatus: row.my_booking_status ?? null,

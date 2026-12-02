@@ -20,7 +20,6 @@ export interface Translations {
   classBooked: string;
   classBookedSub: (name: string) => string;
   classesTitle: string;
-  categories: Record<'yoga' | 'meditation' | 'specialty', string>;
   all: string;
   booked: string;
   started: string;
@@ -86,7 +85,8 @@ export interface Translations {
   checkEmail: string;
   manageTitle: string;
   roster: string;
-  attended: string;
+  participants: string;
+  noParticipants: string;
   addClass: string;
   noManagedClasses: string;
   addClassHint: string;
@@ -98,6 +98,17 @@ export interface Translations {
   saveClass: string;
   classTitleLabel: string;
   categoryLabel: string;
+  lessonNamesLabel: string;
+  customName: string;
+  editPresets: string;
+  presetsTitle: string;
+  categoriesHint: string;
+  lessonNamesHint: string;
+  addPresetPlaceholder: string;
+  deletePresetTitle: (name: string) => string;
+  deleteCategoryBody: string;
+  deleteTitleBody: string;
+  delete: string;
   dateTimeLabel: string;
   durationLabel: string;
   capacityLabel: string;
@@ -137,6 +148,22 @@ export interface Translations {
   history: string;
   noHistory: string;
   ledgerReason: Record<string, string>;
+  swipeToDelete: string;
+  deleteClass: string;
+  usersTitle: string;
+  staffSection: string;
+  clientsSection: string;
+  roleOwner: string;
+  roleInstructor: string;
+  addInstructorHint: string;
+  makeInstructor: string;
+  makeInstructorConfirm: (name: string) => string;
+  removeInstructor: string;
+  removeInstructorConfirm: (name: string) => string;
+  instructorHasClasses: (count: string) => string;
+  imageLabel: string;
+  fromGallery: string;
+  imageUploadFailed: string;
 }
 
 export const translations: Translations = {
@@ -159,7 +186,6 @@ export const translations: Translations = {
   classBooked: 'Class booked!',
   classBookedSub: (name) => `You're registered for ${name}`,
   classesTitle: 'Classes',
-  categories: { yoga: 'Yoga', meditation: 'Meditation', specialty: 'Specialty' },
   all: 'All',
   booked: 'Booked',
   started: 'Started',
@@ -244,7 +270,8 @@ export const translations: Translations = {
   checkEmail: 'Check your email to confirm your account',
   manageTitle: 'Manage',
   roster: 'Roster',
-  attended: 'Attended',
+  participants: 'Participants',
+  noParticipants: 'No participants yet',
   addClass: 'Add Class',
   noManagedClasses: 'No upcoming classes',
   addClassHint: 'Tap + to schedule one',
@@ -258,6 +285,17 @@ export const translations: Translations = {
   saveClass: 'Save Class',
   classTitleLabel: 'Class Title',
   categoryLabel: 'Category',
+  lessonNamesLabel: 'Lesson Names',
+  customName: 'Or type a custom name',
+  editPresets: 'Edit lists',
+  presetsTitle: 'Categories & Names',
+  categoriesHint: 'Shown as filters on the Classes tab. Renaming one renames it on every class.',
+  lessonNamesHint: 'Quick picks for the class name. A custom name can still be typed.',
+  addPresetPlaceholder: 'Add new…',
+  deletePresetTitle: (name) => `Delete "${name}"?`,
+  deleteCategoryBody: 'Classes in this category keep it, but it stops being offered for new classes and as a filter.',
+  deleteTitleBody: 'Existing classes keep their name.',
+  delete: 'Delete',
   dateTimeLabel: 'Date & Time',
   durationLabel: 'Duration (minutes)',
   capacityLabel: 'Max Capacity',
@@ -288,8 +326,8 @@ export const translations: Translations = {
   cancelForfeit: (hours) => `It is less than ${hours} hours before the class, so the lesson credit will not be returned.`,
   cancelWaitlist: 'You will be removed from the waitlist.',
   clientsTitle: 'Clients',
-  clientsAndPasses: 'Clients & Passes',
-  clientsAndPassesSub: 'Balances, history and adding passes',
+  clientsAndPasses: 'Users & Passes',
+  clientsAndPassesSub: 'Clients, instructors, balances and passes',
   searchClients: 'Search clients',
   noClients: 'No clients found',
   addPass: 'Add Pass',
@@ -304,6 +342,24 @@ export const translations: Translations = {
     refund: 'Cancelled — credit returned',
     class_cancelled: 'Class cancelled — credit returned',
   },
+  swipeToDelete: 'Swipe right to delete',
+  deleteClass: 'Delete Class',
+  usersTitle: 'Users',
+  staffSection: 'Instructors',
+  clientsSection: 'Clients',
+  roleOwner: 'Owner',
+  roleInstructor: 'Instructor',
+  addInstructorHint: 'To add an instructor, open a client below and tap "Make Instructor".',
+  makeInstructor: 'Make Instructor',
+  makeInstructorConfirm: (name) =>
+    `${name} will be able to create, edit and cancel classes and see all clients. They will see the Manage tab the next time they open the app.`,
+  removeInstructor: 'Remove',
+  removeInstructorConfirm: (name) => `${name} will become a regular client again.`,
+  instructorHasClasses: (count) =>
+    `This instructor still teaches ${count} upcoming ${count === '1' ? 'class' : 'classes'}. Give them to another instructor (or cancel them) first.`,
+  imageLabel: 'Picture',
+  fromGallery: 'Phone',
+  imageUploadFailed: "The photo couldn't be uploaded. Check the connection and try again.",
 };
 
 export interface LocaleContextValue {

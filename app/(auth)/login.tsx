@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import {
-  View, Text, TextInput, KeyboardAvoidingView,
-  ScrollView, StyleSheet, Platform, TouchableOpacity,
+  View, Text, TextInput, StyleSheet, TouchableOpacity,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KEYBOARD_OFFSET } from '@/src/lib/keyboard';
 import { router } from 'expo-router';
 import { useAuth } from '@/src/lib/auth';
 import { PillButton } from '@/src/components';
@@ -29,15 +30,14 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      bottomOffset={KEYBOARD_OFFSET}
+      showsVerticalScrollIndicator={false}
     >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
         {/* Logo area */}
         <View style={styles.logoArea}>
           <Text style={styles.brandName}>RS Yoga</Text>
@@ -93,8 +93,7 @@ export default function LoginScreen() {
             <Text style={styles.footerLink}>{t.signUp}</Text>
           </TouchableOpacity>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   );
 }
 

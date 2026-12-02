@@ -28,7 +28,7 @@ export function useManageClasses() {
     setError(null);
 
     const start = new Date();
-    start.setDate(start.getDate() - 7); // include last 7 days so attendance can still be marked after class
+    start.setDate(start.getDate() - 7); // include the last 7 days (Manage → Recent)
     start.setHours(0, 0, 0, 0);
     const end = new Date();
     end.setDate(end.getDate() + 14);

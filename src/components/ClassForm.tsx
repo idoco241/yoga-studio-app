@@ -26,6 +26,20 @@ const CATEGORY_LABELS: Record<Category, string> = {
 const DEFAULT_DURATION_MIN = 90;
 const DEFAULT_CAPACITY = 10;
 
+/**
+ * iOS draws the picker inside the form. Put it on a dark panel with white
+ * numbers so it stays readable whatever the phone's light/dark setting.
+ * Android opens a system dialog instead, so it needs no panel.
+ */
+const IOS_PICKER_THEME = Platform.OS === 'ios'
+  ? { themeVariant: 'dark' as const, textColor: '#FFFFFF', accentColor: colors.gold }
+  : {};
+
+function PickerPanel({ children }: { children: React.ReactNode }) {
+  if (Platform.OS !== 'ios') return <>{children}</>;
+  return <View style={styles.pickerPanel}>{children}</View>;
+}
+
 interface StaffProfile {
   id: string;
   displayName: string;
@@ -89,6 +103,17 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
         });
       });
   }, [profile]);
+
+  // Tapping a date/time field opens its picker; tapping it again closes it.
+  // Only one picker is open at a time.
+  function toggleDatePicker() {
+    setShowTimePicker(false);
+    setShowDatePicker((open) => !open);
+  }
+  function toggleTimePicker() {
+    setShowDatePicker(false);
+    setShowTimePicker((open) => !open);
+  }
 
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
@@ -176,50 +201,57 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
 
         {/* Date */}
         <Text style={styles.label}>Date</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
+        <TouchableOpacity style={[styles.input, showDatePicker && styles.inputOpen]} onPress={toggleDatePicker}>
           <Text style={styles.inputText}>
             {scheduledAt.toLocaleDateString('he-IL', { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
         </TouchableOpacity>
         {showDatePicker && (
-          <DateTimePicker
-            value={scheduledAt}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'inline' : 'default'}
-            minimumDate={new Date()}
-            onChange={(_, date) => {
-              setShowDatePicker(Platform.OS === 'ios');
-              if (date) {
-                const next = new Date(scheduledAt);
-                next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
-                setScheduledAt(next);
-              }
-            }}
-          />
+          <PickerPanel>
+            <DateTimePicker
+              value={scheduledAt}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              minimumDate={new Date()}
+              {...IOS_PICKER_THEME}
+              onChange={(_, date) => {
+                // Android shows a dialog that closes itself; iOS stays open until the field is tapped again
+                if (Platform.OS !== 'ios') setShowDatePicker(false);
+                if (date) {
+                  const next = new Date(scheduledAt);
+                  next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+                  setScheduledAt(next);
+                }
+              }}
+            />
+          </PickerPanel>
         )}
 
         {/* Time */}
         <Text style={styles.label}>Time</Text>
-        <TouchableOpacity style={styles.input} onPress={() => setShowTimePicker(true)}>
+        <TouchableOpacity style={[styles.input, showTimePicker && styles.inputOpen]} onPress={toggleTimePicker}>
           <Text style={styles.inputText}>
             {scheduledAt.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false })}
           </Text>
         </TouchableOpacity>
         {showTimePicker && (
-          <DateTimePicker
-            value={scheduledAt}
-            mode="time"
-            is24Hour
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            onChange={(_, date) => {
-              setShowTimePicker(Platform.OS === 'ios');
-              if (date) {
-                const next = new Date(scheduledAt);
-                next.setHours(date.getHours(), date.getMinutes());
-                setScheduledAt(next);
-              }
-            }}
-          />
+          <PickerPanel>
+            <DateTimePicker
+              value={scheduledAt}
+              mode="time"
+              is24Hour
+              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+              {...IOS_PICKER_THEME}
+              onChange={(_, date) => {
+                if (Platform.OS !== 'ios') setShowTimePicker(false);
+                if (date) {
+                  const next = new Date(scheduledAt);
+                  next.setHours(date.getHours(), date.getMinutes());
+                  setScheduledAt(next);
+                }
+              }}
+            />
+          </PickerPanel>
         )}
 
         {/* Duration */}
@@ -292,6 +324,14 @@ const styles = StyleSheet.create({
     color: colors.fg,
     fontFamily: fonts.sans,
     justifyContent: 'center',
+  },
+  inputOpen: { borderColor: colors.primary, borderWidth: 1.5 },
+  pickerPanel: {
+    backgroundColor: colors.fg,
+    borderRadius: radii.md,
+    marginTop: spacing[2],
+    paddingVertical: spacing[2],
+    overflow: 'hidden',
   },
   inputText: { fontSize: fontSize.sm, color: colors.fg, fontFamily: fonts.sans },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },

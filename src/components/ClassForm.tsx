@@ -22,6 +22,10 @@ const CATEGORY_LABELS: Record<Category, string> = {
   specialty: 'Specialty',
 };
 
+/** Defaults for a new class */
+const DEFAULT_DURATION_MIN = 90;
+const DEFAULT_CAPACITY = 10;
+
 interface StaffProfile {
   id: string;
   displayName: string;
@@ -58,8 +62,8 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
   });
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [duration, setDuration] = useState(String(initial?.durationMinutes ?? 60));
-  const [capacity, setCapacity] = useState(String(initial?.maxCapacity ?? 20));
+  const [duration, setDuration] = useState(String(initial?.durationMinutes ?? DEFAULT_DURATION_MIN));
+  const [capacity, setCapacity] = useState(String(initial?.maxCapacity ?? DEFAULT_CAPACITY));
   const [saving, setSaving] = useState(false);
 
   const [staffList, setStaffList] = useState<StaffProfile[]>([]);
@@ -97,8 +101,8 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
       title: title.trim(),
       category,
       scheduledAt,
-      durationMinutes: parseInt(duration, 10) || 60,
-      maxCapacity: parseInt(capacity, 10) || 20,
+      durationMinutes: parseInt(duration, 10) || DEFAULT_DURATION_MIN,
+      maxCapacity: parseInt(capacity, 10) || DEFAULT_CAPACITY,
       instructorId,
     });
     setSaving(false);

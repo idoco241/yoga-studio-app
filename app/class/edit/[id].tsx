@@ -21,7 +21,7 @@ export default function EditClassScreen() {
         if (!cls) return;
         setInitial({
           title: cls.title,
-          category: cls.category ?? 'yoga',
+          category: cls.category ?? '',
           scheduledAt: new Date(cls.scheduled_at),
           durationMinutes: cls.duration_minutes,
           maxCapacity: cls.max_capacity,

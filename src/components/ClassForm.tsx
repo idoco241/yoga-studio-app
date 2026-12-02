@@ -14,15 +14,7 @@ import { colors, spacing, fontSize, fonts, radii } from '../theme';
 import { useLocale } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
-
-const CATEGORIES = ['yoga', 'meditation', 'specialty'] as const;
-type Category = typeof CATEGORIES[number];
-
-const CATEGORY_LABELS: Record<Category, string> = {
-  yoga: 'Yoga',
-  meditation: 'Meditation',
-  specialty: 'Specialty',
-};
+import { useClassPresets } from '../hooks/useClassPresets';
 
 /** Defaults for a new class */
 const DEFAULT_DURATION_MIN = 90;
@@ -40,6 +32,18 @@ const IOS_PICKER_THEME = Platform.OS === 'ios'
 function PickerPanel({ children }: { children: React.ReactNode }) {
   if (Platform.OS !== 'ios') return <>{children}</>;
   return <View style={styles.pickerPanel}>{children}</View>;
+}
+
+/** Field label with a small link on the other side (e.g. "Edit lists"). */
+function LabelRow({ label, action, onAction }: { label: string; action: string; onAction: () => void }) {
+  return (
+    <View style={styles.labelRow}>
+      <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
+      <TouchableOpacity onPress={onAction} hitSlop={8}>
+        <Text style={styles.labelAction}>{action}</Text>
+      </TouchableOpacity>
+    </View>
+  );
 }
 
 interface StaffProfile {
@@ -69,7 +73,16 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
   const { profile } = useAuth();
 
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [category, setCategory] = useState<string>(initial?.category ?? 'yoga');
+  const [category, setCategory] = useState<string>(initial?.category ?? '');
+  const { categories, titles } = useClassPresets();
+
+  // A new class starts in the first category once the presets load
+  const effectiveCategory = category || categories[0]?.name || '';
+  // Keep an edited class's category selectable even if its preset was deleted
+  const categoryOptions = categories.map((c) => c.name);
+  if (effectiveCategory && !categoryOptions.includes(effectiveCategory)) categoryOptions.push(effectiveCategory);
+  // The custom-name box shows the title only when it isn't one of the presets
+  const titleIsPreset = titles.some((p) => p.name === title);
   const [scheduledAt, setScheduledAt] = useState(() => {
     if (initial?.scheduledAt) return initial.scheduledAt;
     const d = new Date();
@@ -117,16 +130,19 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
     setShowTimePicker((open) => !open);
   }
 
+  const openPresets = () => router.push('/presets' as any);
+
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 
   async function handleSave() {
     if (!title.trim()) { Alert.alert('Missing field', 'Please enter a class title.'); return; }
+    if (!effectiveCategory) { Alert.alert('Missing field', 'Please choose a category.'); return; }
     if (!instructorId) { Alert.alert('Missing field', 'Please select an instructor.'); return; }
     setSaving(true);
     const error = await onSubmit({
       title: title.trim(),
-      category,
+      category: effectiveCategory,
       scheduledAt,
       durationMinutes: parseInt(duration, 10) || DEFAULT_DURATION_MIN,
       maxCapacity: parseInt(capacity, 10) || DEFAULT_CAPACITY,
@@ -177,30 +193,48 @@ export function ClassForm({ pageTitle, submitLabel, initial, onSubmit }: {
           </View>
         )}
 
-        {/* Title */}
-        <Text style={styles.label}>{t.classTitleLabel}</Text>
+        {/* Lesson name: pick a preset or type a custom one */}
+        <LabelRow label={t.classTitleLabel} action={t.editPresets} onAction={openPresets} />
+        {titles.length > 0 && (
+          <View style={[styles.pillRow, styles.pillRowSpaced]}>
+            {titles.map((p) => {
+              const active = title === p.name;
+              return (
+                <TouchableOpacity
+                  key={p.id}
+                  style={[styles.pill, active && styles.pillActive]}
+                  onPress={() => setTitle(p.name)}
+                >
+                  <Text style={[styles.pillText, active && styles.pillTextActive]}>{p.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
         <TextInput
           style={styles.input}
-          value={title}
+          value={titleIsPreset ? '' : title}
           onChangeText={setTitle}
-          placeholder="e.g. Vinyasa Flow"
+          placeholder={t.customName}
           placeholderTextColor={colors.fgMuted}
+          returnKeyType="done"
         />
 
         {/* Category */}
-        <Text style={styles.label}>{t.categoryLabel}</Text>
+        <LabelRow label={t.categoryLabel} action={t.editPresets} onAction={openPresets} />
         <View style={styles.pillRow}>
-          {CATEGORIES.map((c) => (
-            <TouchableOpacity
-              key={c}
-              style={[styles.pill, category === c && styles.pillActive]}
-              onPress={() => setCategory(c)}
-            >
-              <Text style={[styles.pillText, category === c && styles.pillTextActive]}>
-                {CATEGORY_LABELS[c]}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {categoryOptions.map((name) => {
+            const active = effectiveCategory === name;
+            return (
+              <TouchableOpacity
+                key={name}
+                style={[styles.pill, active && styles.pillActive]}
+                onPress={() => setCategory(name)}
+              >
+                <Text style={[styles.pillText, active && styles.pillTextActive]}>{name}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Date */}
@@ -338,7 +372,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   inputText: { fontSize: fontSize.sm, color: colors.fg, fontFamily: fonts.sans },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginTop: spacing[4],
+    marginBottom: spacing[2],
+  },
+  labelInRow: { marginTop: 0, marginBottom: 0 },
+  labelAction: { fontFamily: fonts.sansMd, fontSize: fontSize.xs, color: colors.primary },
   pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  pillRowSpaced: { marginBottom: spacing[2] },
   pill: {
     paddingHorizontal: spacing[3],
     paddingVertical: 8,

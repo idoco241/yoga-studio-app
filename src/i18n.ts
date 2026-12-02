@@ -20,7 +20,6 @@ export interface Translations {
   classBooked: string;
   classBookedSub: (name: string) => string;
   classesTitle: string;
-  categories: Record<'yoga' | 'meditation' | 'specialty', string>;
   all: string;
   booked: string;
   started: string;
@@ -98,6 +97,17 @@ export interface Translations {
   saveClass: string;
   classTitleLabel: string;
   categoryLabel: string;
+  lessonNamesLabel: string;
+  customName: string;
+  editPresets: string;
+  presetsTitle: string;
+  categoriesHint: string;
+  lessonNamesHint: string;
+  addPresetPlaceholder: string;
+  deletePresetTitle: (name: string) => string;
+  deleteCategoryBody: string;
+  deleteTitleBody: string;
+  delete: string;
   dateTimeLabel: string;
   durationLabel: string;
   capacityLabel: string;
@@ -159,7 +169,6 @@ export const translations: Translations = {
   classBooked: 'Class booked!',
   classBookedSub: (name) => `You're registered for ${name}`,
   classesTitle: 'Classes',
-  categories: { yoga: 'Yoga', meditation: 'Meditation', specialty: 'Specialty' },
   all: 'All',
   booked: 'Booked',
   started: 'Started',
@@ -258,6 +267,17 @@ export const translations: Translations = {
   saveClass: 'Save Class',
   classTitleLabel: 'Class Title',
   categoryLabel: 'Category',
+  lessonNamesLabel: 'Lesson Names',
+  customName: 'Or type a custom name',
+  editPresets: 'Edit lists',
+  presetsTitle: 'Categories & Names',
+  categoriesHint: 'Shown as filters on the Classes tab. Renaming one renames it on every class.',
+  lessonNamesHint: 'Quick picks for the class name. A custom name can still be typed.',
+  addPresetPlaceholder: 'Add new…',
+  deletePresetTitle: (name) => `Delete "${name}"?`,
+  deleteCategoryBody: 'Classes in this category keep it, but it stops being offered for new classes and as a filter.',
+  deleteTitleBody: 'Existing classes keep their name.',
+  delete: 'Delete',
   dateTimeLabel: 'Date & Time',
   durationLabel: 'Duration (minutes)',
   capacityLabel: 'Max Capacity',

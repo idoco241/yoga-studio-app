@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
@@ -84,48 +85,67 @@ function ClassManageCard({
   onCancel: () => void;
 }) {
   // Once a class starts it can't be edited or cancelled: cancelling would erase it
-  // from clients' history without returning their lessons
+  // from clients' history without returning their lessons. Tapping a started
+  // class opens its participants instead.
   const started = cls.scheduledAt.getTime() <= now;
   return (
-    <Card style={styles.card}>
-      <View style={styles.cardTop}>
-        <InstructorBadge name={cls.instructorName} colorIdx={colorIdx} />
-        <View style={styles.cardBody}>
-          <Text style={styles.cardTitle}>{cls.title}</Text>
-          <Text style={styles.cardMeta}>{formatDateTime(cls.scheduledAt)}</Text>
-          <Text style={styles.cardMeta}>{cls.instructorName}</Text>
-        </View>
-        <View style={styles.cardRight}>
-          <View style={styles.countRow}>
-            <Icon name="checkmark-circle" size={13} color={colors.primary} />
-            <Text style={styles.countText}>{cls.confirmedCount}/{cls.maxCapacity}</Text>
-          </View>
-          {cls.waitlistCount > 0 && (
-            <View style={styles.countRow}>
-              <Icon name="time" size={13} color={colors.gold} />
-              <Text style={styles.countText}>{cls.waitlistCount}</Text>
-            </View>
-          )}
-          {!started && (
-            <View style={styles.iconRow}>
-              <TouchableOpacity onPress={onEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Icon name="pencil" size={15} color={colors.fgMuted} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onCancel} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Icon name="trash" size={15} color={colors.destructive} />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.cardActions}>
-        <TouchableOpacity style={styles.rosterBtn} onPress={onRoster}>
-          <Text style={styles.rosterBtnText}>{t.roster}</Text>
-          <Icon name="chevron-right" size={14} color={colors.primary} />
+    // Swipe right → red Delete button behind the card
+    <Swipeable
+      enabled={!started}
+      friction={2}
+      leftThreshold={40}
+      overshootLeft={false}
+      containerStyle={styles.swipeContainer}
+      renderLeftActions={(_progress, _translation, methods) => (
+        <TouchableOpacity
+          style={styles.deleteAction}
+          activeOpacity={0.8}
+          onPress={() => { methods.close(); onCancel(); }}
+          accessibilityLabel={t.delete}
+        >
+          <Icon name="trash" size={20} color="#fff" />
+          <Text style={styles.deleteActionText}>{t.delete}</Text>
         </TouchableOpacity>
-      </View>
-    </Card>
+      )}
+    >
+      <Pressable onPress={started ? onRoster : onEdit} style={({ pressed }) => pressed && styles.pressed}>
+        <Card style={styles.card}>
+          {!started && (
+            <View style={styles.editMark} pointerEvents="none">
+              <Icon name="pencil" size={13} color={colors.fgMuted} />
+            </View>
+          )}
+          <View style={styles.cardTop}>
+            <InstructorBadge name={cls.instructorName} colorIdx={colorIdx} />
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle}>{cls.title}</Text>
+              <Text style={styles.cardMeta}>{formatDateTime(cls.scheduledAt)}</Text>
+              <Text style={styles.cardMeta}>{cls.instructorName}</Text>
+            </View>
+            <View style={styles.cardRight}>
+              <View style={styles.countRow}>
+                <Icon name="checkmark-circle" size={13} color={colors.primary} />
+                <Text style={styles.countText}>{cls.confirmedCount}/{cls.maxCapacity}</Text>
+              </View>
+              {cls.waitlistCount > 0 && (
+                <View style={styles.countRow}>
+                  <Icon name="time" size={13} color={colors.gold} />
+                  <Text style={styles.countText}>{cls.waitlistCount}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.cardActions}>
+            <TouchableOpacity style={styles.rosterBtn} onPress={onRoster} hitSlop={8}>
+              <Text style={styles.rosterBtnText}>{t.roster}</Text>
+              <Icon name="chevron-right" size={14} color={colors.primary} />
+            </TouchableOpacity>
+            {!started && <Text style={styles.swipeHint}>{t.swipeToDelete}</Text>}
+          </View>
+        </Card>
+      </Pressable>
+    </Swipeable>
   );
 }
 
@@ -392,7 +412,18 @@ const styles = StyleSheet.create({
   },
 
   // Card
-  card: { padding: spacing[4], marginBottom: spacing[3] },
+  swipeContainer: { marginBottom: spacing[3], borderRadius: radii.lg, overflow: 'hidden' },
+  deleteAction: {
+    width: 96,
+    backgroundColor: colors.destructive,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  deleteActionText: { fontFamily: fonts.sansMd, fontSize: fontSize.xs, color: '#fff' },
+  pressed: { opacity: 0.7 },
+  card: { padding: spacing[4] },
+  editMark: { position: 'absolute', top: spacing[2], right: spacing[2], zIndex: 1 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   avatarCircle: {
     width: 42, height: 42,
@@ -406,10 +437,9 @@ const styles = StyleSheet.create({
   cardBody: { flex: 1 },
   cardTitle: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg, marginBottom: 4 },
   cardMeta: { fontSize: fontSize.sm, color: colors.fgMuted, lineHeight: 20 },
-  cardRight: { alignItems: 'flex-end', gap: 4, flexShrink: 0 },
+  cardRight: { alignItems: 'flex-end', gap: 4, flexShrink: 0, paddingTop: spacing[4] },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   countText: { fontSize: 12, color: colors.fgMuted },
-  iconRow: { flexDirection: 'row', gap: spacing[3], marginTop: 4 },
 
   cardActions: {
     flexDirection: 'row',
@@ -427,4 +457,5 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   rosterBtnText: { fontSize: fontSize.sm, fontFamily: fonts.sansMd, color: colors.primary },
+  swipeHint: { fontSize: 11, color: colors.fgSubtle },
 });

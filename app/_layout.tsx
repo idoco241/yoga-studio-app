@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { KeyboardProvider, KeyboardToolbar } from 'react-native-keyboard-controller';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from '@/src/lib/auth';
 import {
   Inter_300Light,
@@ -47,13 +48,16 @@ export default function RootLayout() {
   });
 
   return (
-    <KeyboardProvider>
-      <AuthProvider>
-        <LocaleContext.Provider value={{ t: translations }}>
-          <RootLayoutInner fontsLoaded={fontsLoaded} />
-        </LocaleContext.Provider>
-      </AuthProvider>
-    </KeyboardProvider>
+    // Gesture root is needed for swipe actions (Manage → swipe a class to delete)
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardProvider>
+        <AuthProvider>
+          <LocaleContext.Provider value={{ t: translations }}>
+            <RootLayoutInner fontsLoaded={fontsLoaded} />
+          </LocaleContext.Provider>
+        </AuthProvider>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
   );
 }
 

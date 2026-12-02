@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, Alert } from 'react-native';
+import { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
+import { useLocale, type Translations } from '@/src/i18n';
 import { useRoster, type RosterEntry } from '@/src/hooks/useRoster';
 import { supabase } from '@/src/lib/supabase';
 
@@ -14,32 +15,16 @@ function formatDateTime(date: Date): string {
   });
 }
 
-function AttendanceRow({
-  entry,
-  onToggle,
-}: {
-  entry: RosterEntry;
-  onToggle: (bookingId: string, attended: boolean) => void;
-}) {
+function ParticipantRow({ entry, t }: { entry: RosterEntry; t: Translations }) {
   const isWaitlist = entry.status === 'waitlist';
   return (
     <View style={styles.row}>
-      <View style={styles.rowLeft}>
-        <Text style={styles.clientName}>{entry.clientName}</Text>
-        <View style={[styles.statusBadge, isWaitlist && styles.statusBadgeWaitlist]}>
-          <Text style={[styles.statusText, isWaitlist && styles.statusTextWaitlist]}>
-            {isWaitlist ? 'Waitlist' : 'Confirmed'}
-          </Text>
-        </View>
+      <Text style={styles.clientName}>{entry.clientName}</Text>
+      <View style={[styles.statusBadge, isWaitlist && styles.statusBadgeWaitlist]}>
+        <Text style={[styles.statusText, isWaitlist && styles.statusTextWaitlist]}>
+          {isWaitlist ? t.waitlist : t.confirmed}
+        </Text>
       </View>
-      {!isWaitlist && (
-        <TouchableOpacity
-          style={[styles.checkbox, entry.attended && styles.checkboxChecked]}
-          onPress={() => onToggle(entry.bookingId, !entry.attended)}
-        >
-          {entry.attended && <Icon name="checkmark" size={14} color="#fff" />}
-        </TouchableOpacity>
-      )}
     </View>
   );
 }
@@ -48,6 +33,7 @@ export default function RosterScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { t } = useLocale();
   const { data: roster, loading, error } = useRoster(classId);
 
   // Class title + date fetched via existing RPC
@@ -61,28 +47,8 @@ export default function RosterScreen() {
     });
   }, [classId]);
 
-  // Attendance ticks shown immediately, before the server confirms them
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-
-  const handleToggle = useCallback(async (bookingId: string, attended: boolean) => {
-    setOverrides((o) => ({ ...o, [bookingId]: attended }));
-    const { error: err } = await supabase.rpc('mark_attendance', { p_booking_id: bookingId, p_attended: attended });
-    if (err) {
-      // Revert to what the server has
-      setOverrides((o) => {
-        const next = { ...o };
-        delete next[bookingId];
-        return next;
-      });
-      Alert.alert('Error', err.message);
-    }
-  }, []);
-
-  const withOverrides = roster.map((r) =>
-    r.bookingId in overrides ? { ...r, attended: overrides[r.bookingId] } : r
-  );
-  const confirmed = withOverrides.filter((r) => r.status === 'confirmed');
-  const waitlist = withOverrides.filter((r) => r.status === 'waitlist');
+  const confirmed = roster.filter((r) => r.status === 'confirmed');
+  const waitlist = roster.filter((r) => r.status === 'waitlist');
   const topPad = insets.top + spacing[4];
   const bottomPad = (Platform.OS === 'android' ? insets.bottom : 0) + spacing[6];
 
@@ -92,7 +58,6 @@ export default function RosterScreen() {
       contentContainerStyle={{ paddingBottom: bottomPad }}
       showsVerticalScrollIndicator={false}
     >
-      {/* Back button */}
       <TouchableOpacity style={[styles.back, { paddingTop: topPad }]} onPress={() => router.back()}>
         <Icon name="chevron-left" size={22} color={colors.fg} />
         <Text style={styles.backLabel}>Back</Text>
@@ -111,12 +76,12 @@ export default function RosterScreen() {
           <View style={styles.summary}>
             <View style={styles.summaryItem}>
               <Icon name="checkmark-circle" size={15} color={colors.primary} />
-              <Text style={styles.summaryText}>{confirmed.length} confirmed</Text>
+              <Text style={styles.summaryText}>{confirmed.length} {t.confirmed.toLowerCase()}</Text>
             </View>
             {waitlist.length > 0 && (
               <View style={styles.summaryItem}>
                 <Icon name="time" size={15} color={colors.gold} />
-                <Text style={styles.summaryText}>{waitlist.length} waitlist</Text>
+                <Text style={styles.summaryText}>{waitlist.length} {t.waitlist.toLowerCase()}</Text>
               </View>
             )}
           </View>
@@ -137,17 +102,17 @@ export default function RosterScreen() {
         {!loading && !error && roster.length === 0 && (
           <Card style={styles.empty}>
             <Icon name="people" size={28} color={colors.fgMuted} />
-            <Text style={styles.emptyTitle}>No participants yet</Text>
+            <Text style={styles.emptyTitle}>{t.noParticipants}</Text>
           </Card>
         )}
 
         {!loading && !error && roster.length > 0 && (
           <Card style={styles.rosterCard}>
-            <Text style={styles.sectionLabel}>Attendance</Text>
+            <Text style={styles.sectionLabel}>{t.participants}</Text>
             {roster.map((entry, i) => (
               <View key={entry.bookingId}>
                 {i > 0 && <View style={styles.divider} />}
-                <AttendanceRow entry={entry} onToggle={handleToggle} />
+                <ParticipantRow entry={entry} t={t} />
               </View>
             ))}
           </Card>
@@ -196,12 +161,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing[3],
     padding: spacing[4],
   },
-  rowLeft: { flex: 1, gap: 4 },
-  clientName: { fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
+  clientName: { flex: 1, fontFamily: fonts.sansMd, fontSize: 15, color: colors.fg },
   statusBadge: {
-    alignSelf: 'flex-start',
     backgroundColor: colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -210,17 +174,4 @@ const styles = StyleSheet.create({
   statusBadgeWaitlist: { backgroundColor: colors.muted },
   statusText: { fontSize: 10, fontFamily: fonts.sansMd, color: colors.primary },
   statusTextWaitlist: { color: colors.fgMuted },
-  checkbox: {
-    width: 26, height: 26,
-    borderRadius: radii.sm,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  checkboxChecked: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
 });

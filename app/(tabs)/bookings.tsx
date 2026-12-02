@@ -53,11 +53,6 @@ function PastRow({ booking, t, onPress }: { booking: MyBooking; t: Translations;
           {formatDateTime(booking.scheduledAt)} · {t.with(booking.instructor)}
         </Text>
       </View>
-      {booking.attended && (
-        <View style={styles.statusBadge}>
-          <Text style={styles.statusText}>{t.attended}</Text>
-        </View>
-      )}
       <Icon name="chevron-right" size={16} color={colors.fgMuted} />
     </TouchableOpacity>
   );

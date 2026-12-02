@@ -83,7 +83,8 @@ function ClassManageCard({
   onEdit: () => void;
   onCancel: () => void;
 }) {
-  // Once a class starts it can't be edited or cancelled: cancelling would delete its attendance
+  // Once a class starts it can't be edited or cancelled: cancelling would erase it
+  // from clients' history without returning their lessons
   const started = cls.scheduledAt.getTime() <= now;
   return (
     <Card style={styles.card}>
@@ -160,7 +161,7 @@ export default function ManageScreen() {
   );
 
   // Upcoming and in-progress first (soonest on top); finished classes from the
-  // last 7 days below (most recent on top) so attendance can still be marked.
+  // last 7 days below (most recent on top) to look back at who booked.
   const upcomingGroups = useMemo(
     () => groupByDay(filtered.filter((c) => endTime(c) > now)),
     [filtered, now]

@@ -85,7 +85,8 @@ export interface Translations {
   checkEmail: string;
   manageTitle: string;
   roster: string;
-  attended: string;
+  participants: string;
+  noParticipants: string;
   addClass: string;
   noManagedClasses: string;
   addClassHint: string;
@@ -253,7 +254,8 @@ export const translations: Translations = {
   checkEmail: 'Check your email to confirm your account',
   manageTitle: 'Manage',
   roster: 'Roster',
-  attended: 'Attended',
+  participants: 'Participants',
+  noParticipants: 'No participants yet',
   addClass: 'Add Class',
   noManagedClasses: 'No upcoming classes',
   addClassHint: 'Tap + to schedule one',

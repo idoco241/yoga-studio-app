@@ -31,6 +31,7 @@ Core capabilities:
 ### Class Scheduling
 Create, edit, and cancel classes; support for recurring schedules; assign instructor per class.
 New classes default to the lesson name "Yoga", category "Group Yoga", 90 minutes and 10 spots; choosing a category with "private" in its name sets 60 minutes.
+Each class has a **picture** (`classes.image_url`), shown on the class page and as the thumbnail in the Classes list. In the class form staff pick one of 3 bundled studio photos (`'preset:1..3'`, `assets/images/class-presets/`, Unsplash License — see `CREDITS.md` there) or a photo from the phone (`expo-image-picker`), which is uploaded on save to the public `class-images` storage bucket (staff-only upload, 5 MB). Helpers: `src/lib/classImages.ts`. Replaced uploads are not deleted from storage yet.
 Manage list: tap a class to edit it (small pencil mark top-right), swipe it right for a red Delete button (needs the `GestureHandlerRootView` in `app/_layout.tsx`); the Edit page has a delete button top-right. Delete always goes through `cancel_class`. Classes that already started can't be edited or deleted — tapping one opens its participants. The lesson name and category are picked from editable presets (`class_presets`, edited by staff at `app/presets.tsx`, reached from "Edit lists" in the class form); a custom lesson name can also be typed.
 
 ### Client Management
@@ -76,7 +77,7 @@ The app will be submitted to the **Apple App Store** and **Google Play** soon. A
 - A **privacy policy**, reachable from inside the app (Profile) **and** as a public URL in both store listings.
 - **Terms of use**, including the pass, refund and cancellation rules.
 - Apple **App Privacy** labels and the Google Play **Data safety** form must match what we actually collect: email, name, push token, booking and purchase history.
-- Permission prompts must have clear purpose strings (notifications now; camera or photos if we ever add an avatar upload).
+- Permission prompts must have clear purpose strings. **Before the first store build**, add the `expo-image-picker` config plugin to `app.json` with a `photosPermission` text (e.g. "Choose a photo for a class") — Apple rejects binaries that link photo-library APIs without `NSPhotoLibraryUsageDescription`. Notifications already prompt.
 - `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` is already set in `app.json`.
 
 **Payments**
@@ -123,6 +124,7 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0012_capacity_change.sql` | Trigger on `classes.max_capacity`: refuses going below confirmed bookings (`capacity_below_confirmed`), promotes the waitlist when raised |
 | `0013_class_presets.sql` | `class_presets` table (staff-editable categories + lesson names); drops the fixed category check; old categories mapped to Group Lesson / Special; renaming a category preset renames it on its classes |
 | `0014_group_yoga_and_roles.sql` | Renames category "Group Lesson" → "Group Yoga" (new default); `owner_set_role()` |
+| `0015_class_images.sql` | `classes.image_url` (default `'preset:1'`), returned by `get_classes_for_date` / `get_class_by_id`; public `class-images` bucket, staff-only upload/delete |
 
 | Table | Key columns |
 |---|---|

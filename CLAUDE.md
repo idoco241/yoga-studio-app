@@ -77,7 +77,7 @@ The app will be submitted to the **Apple App Store** and **Google Play** soon. A
 - A **privacy policy**, reachable from inside the app (Profile) **and** as a public URL in both store listings.
 - **Terms of use**, including the pass, refund and cancellation rules.
 - Apple **App Privacy** labels and the Google Play **Data safety** form must match what we actually collect: email, name, push token, booking and purchase history.
-- Permission prompts must have clear purpose strings. **Before the first store build**, add the `expo-image-picker` config plugin to `app.json` with a `photosPermission` text (e.g. "Choose a photo for a class") — Apple rejects binaries that link photo-library APIs without `NSPhotoLibraryUsageDescription`. Notifications already prompt.
+- Permission prompts must have clear purpose strings. The photo-library text is set by the `expo-image-picker` plugin in `app.json` (`photosPermission`); camera and microphone are turned off there (`false`) because the app never uses them — re-enable with a purpose string if that changes. Notifications already prompt.
 - `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` is already set in `app.json`.
 
 **Payments**

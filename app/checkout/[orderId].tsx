@@ -10,12 +10,39 @@ import { CHECKOUT_RETURN_URL, getOrderStatus } from '@/src/lib/checkout';
 
 type Phase = 'paying' | 'confirming' | 'paid' | 'pending' | 'failed' | 'cancelled';
 
+/**
+ * Fills the client's name and email into iCount's payment page (only empty
+ * fields, so nothing typed is overwritten). The ID is left for the client;
+ * iCount marks ID, name and email as required and won't charge without them.
+ */
+function prefillScript(raw: string | undefined): string {
+  let p: { firstName?: string; lastName?: string; email?: string } = {};
+  try { p = raw ? JSON.parse(raw) : {}; } catch { /* nothing to fill */ }
+  const values = JSON.stringify({ fname: p.firstName ?? '', lname: p.lastName ?? '', email: p.email ?? '' });
+  return `(function () {
+  var v = ${values};
+  function fill() {
+    Object.keys(v).forEach(function (k) {
+      var el = document.getElementById(k);
+      if (el && !el.value && v[k]) {
+        el.value = v[k];
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  }
+  fill();
+  setTimeout(fill, 500);
+  setTimeout(fill, 1500);
+})(); true;`;
+}
+
 const POLL_MS = 2000;
 const POLL_TIMEOUT_MS = 60000;
 
 /** iCount's hosted payment page in a WebView, then waits for the IPN to grant the pass. */
 export default function CheckoutScreen() {
-  const { orderId, url } = useLocalSearchParams<{ orderId: string; url: string }>();
+  const { orderId, url, prefill } = useLocalSearchParams<{ orderId: string; url: string; prefill?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useLocale();
@@ -66,6 +93,7 @@ export default function CheckoutScreen() {
           style={styles.flex}
           onShouldStartLoadWithRequest={onNavigate}
           onLoadEnd={() => setLoading(false)}
+          injectedJavaScript={prefillScript(prefill)}
           startInLoadingState
         />
         {loading && (

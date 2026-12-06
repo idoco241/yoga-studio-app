@@ -32,7 +32,10 @@ export default function PassesScreen() {
     const result = await startCheckout(product.id);
     setBuying(null);
     if (!result.ok) { Alert.alert(t.checkoutTitle, t.checkoutError); return; }
-    router.push({ pathname: '/checkout/[orderId]', params: { orderId: result.orderId, url: result.paymentUrl } } as any);
+    router.push({
+      pathname: '/checkout/[orderId]',
+      params: { orderId: result.orderId, url: result.paymentUrl, prefill: JSON.stringify(result.prefill) },
+    } as any);
   }
 
   const loading = passesLoading || productsLoading;

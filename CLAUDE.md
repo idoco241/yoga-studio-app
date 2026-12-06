@@ -51,12 +51,15 @@ Payment happens **before** booking, never after a lesson.
 - **Staff cancelling a class** returns the lesson to every confirmed attendee (`cancel_class`).
 - **Getting a pass**: for now the owner adds it from Manage → Clients (client paid outside the app). Every movement is recorded in `credit_ledger`.
 
-### Online payment — not built yet, do last
-The payment provider is **iCount** (studio's Advanced account; decided 2026-12-04). MVP shape: pressing Buy opens the processor's hosted iframe page in a WebView, and the processor's IPN calls a Supabase Edge Function that updates the database. This is the last part of the app to be programmed — keep it as a placeholder and do not write provider-specific code before then.
+### Online payment (iCount) — built, switched off until go-live
+Built 2026-12-06/07 and tested end to end with the iCount Simulator. **`CHECKOUT_AVAILABLE` in `src/lib/checkout.ts` is still `false` on master**: the Passes tab shows the price list without Buy buttons. Flip it to `true` to go live (see "Not done yet").
 
-The seam is already in place:
-- `src/lib/checkout.ts` → `CHECKOUT_AVAILABLE = false` and `startCheckout(productId)` returns `{ available: false }`. While the flag is false the Passes tab shows the catalog as a **price list** with "how to get a pass" instructions and contact buttons, and **no Buy button** (a Buy button that can't buy is a store-review rejection). Flip the flag when the provider ships and the Buy buttons appear.
-- `pass_orders` table + `fulfill_pass_order(order_id, provider_ref)` (service-role only, idempotent) is what the IPN function will call to grant the pass.
+Flow:
+1. Buy → `startCheckout(productId)` → Edge Function **`create-checkout`**: checks payment page 9 still requires ID, first + last name and email (refuses with `payment_unavailable` otherwise), reads the price from `pass_products` (never from the app), creates a `pending` `pass_orders` row, links the user to an iCount client card (`client/create_or_update`, `custom_client_id` = profile id → `profiles.icount_client_id`), then `paypage/generate_sale` with `ipn_url = …/icount-ipn?order=<id>&s=<ipn_secret>`. Returns `saleUrl` + `prefill` (first/last name, email).
+2. `app/checkout/[orderId].tsx` shows `saleUrl` in a WebView. Injected JS fills the client's name and email (empty fields only — iCount ignores the ones we send) and hides iCount's step bar. The client types their ID and card. The app's **X** is the only way out (no `cancel_url`, which would add a "חזרה" link that cancels on a stray tap).
+3. iCount redirects to `https://rsyoga.expo.app/checkout/done.html?order=…&result=success|failure`; the WebView catches that URL and polls the order until `paid`.
+4. iCount POSTs the IPN to **`icount-ipn`** (public, `verify_jwt` off): checks the per-order secret, `sum` and currency, confirms the receipt with `doc/info`, then calls `fulfill_pass_order` (idempotent) and stores doctype / docnum / `icount_doc_url` on the order. Pass History → Purchases shows a Receipt link.
+5. iCount emails the receipt (קבלה) to the client itself.
 
 ### iCount API reference
 
@@ -66,12 +69,14 @@ Docs: https://apiv3.icount.co.il/ (read 2026-12-04). The page is script-rendered
 - **Account**: Advanced plan. The **iCount Simulator** provides test card numbers (some approve, others return specific errors); test the whole purchase flow with it before going live.
 - **The studio is an exempt dealer (עוסק פטור)** (confirmed 2026-12-06). It issues **receipts (קבלה)** only — no tax invoices, no VAT on its prices. Payment page 9 issues a `receipt`, and iCount emails it to the client itself.
 - **Accountant reports live in the app**, not by email (decided 2026-12-06): Manage → Monthly Reports (`app/reports/index.tsx`, `reports` Edge Function) shows the month's income documents and expenses read live from iCount, and the owner downloads or shares each as an Excel file. `report_runs` (from 0016) is unused.
-- **Token setup** (create it only when this step is built): a dedicated iCount user with only the permissions needed (payment pages, documents read), token with **no expiry and no refresh token** (`no_refresh`). A stateless Edge Function can't safely rotate refresh tokens, and the token is revocable at any time. Store it with `supabase secrets set ICOUNT_TOKEN=…` — never paste it into chat, code or git.
+- **Token**: stored as the Supabase secret `ICOUNT_TOKEN` (set by the user; never paste it into chat, code or git). Other secrets: `ICOUNT_PAYPAGE_ID=9`; optional `PUBLIC_SITE_URL` (default `https://rsyoga.expo.app`). The current token belongs to a full-permission user — before go-live, replace it with a token of a dedicated iCount user limited to payment pages, documents, clients, suppliers and expenses, with **no expiry and no refresh token**.
 - **Auth**: use an API token (`Authorization: Bearer …`), created in iCount's API Tokens settings. It has the permissions of its user, so use a dedicated limited user. It goes **only** in Edge Function secrets — never in the app, `EXPO_PUBLIC_*` or git. (`sid` and `cid`/`user`/`pass` auth also exist; don't use them.)
 
 **Hosted payment page** — fits the flow in `src/lib/checkout.ts`:
 - `paypage/create` (once): makes the page and returns `paypage_id`. Options include `doctype` (document issued on payment), `require_tos` + `tos_link`, `page_lang`, `max_payments`.
-- `paypage/generate_sale` (per purchase): `paypage_id`, `items` or `sum` + `description`, `client_name`, `email`, `x_order_id`, `success_url`, `failure_url`, `cancel_url`, `ipn_url`, `is_iframe`, `page_lang`. Returns `sale_url`, `sale_uniqid`, `sale_sid`. Currency defaults to ILS. **`sale_url` expires after 2 hours.**
+- `paypage/generate_sale` (per purchase): `paypage_id`, `items` or `sum` + `description`, `client_name`, `email`, `x_order_id`, `success_url`, `failure_url`, `cancel_url`, `ipn_url`, `is_iframe`, `page_lang`. Returns `sale_url`, `sale_uniqid`, `sale_sid`. Currency defaults to ILS. **`sale_url` expires after 2 hours.** `first_name` / `last_name` / `email` are **not** prefilled on the page (checked 2026-12-07) — the app fills them in the WebView.
+- **Our page is 9** ("עמוד תשלום יוגה דינאמי", Hebrew, issues `receipt`). Since 2026-12-07 it has `require_id`, `require_fname_lname` and `require_email` on; `create-checkout` refuses to sell if any is switched off. Its own item ("שיעור", ₪70) is never shown — every sale sends its own item.
+- **Careful with `paypage/update`**: `items` and `currency_id` are required, and it rewrites the page's items (new ids, item `tax_exempt` set). Read `paypage/info` first and send only what must change.
 
 **IPN** (server-to-server POST to `ipn_url` after a successful charge):
 - Fields include `cp` (page id), `sum`, `currency_code`, `confirmation_code`, `doctype`, `docnum`, `customer_id`, `customer_email`, `items_info`, `payment_date` (keeps the original date on retries).
@@ -85,7 +90,14 @@ Docs: https://apiv3.icount.co.il/ (read 2026-12-04). The page is script-rendered
 - `webhook/*` registers account-wide webhooks; the per-sale `ipn_url` is enough for us.
 - `cc/*` and `cc_storage/*` take raw card data — **don't use them**; card details stay on iCount's hosted page.
 
-**To confirm before building** (not answered by the docs): the IPN body format; retry schedule; how the Simulator is switched on for payment pages; that card clearing is connected on the account.
+**Expenses and suppliers** (used by the `expenses` / `instructor-pay` / `reports` functions)
+- `expense/create` requires `supplier_id`, `expense_type_id`, `expense_doctype`, `expense_docnum`, `expense_sum` — the app marks these with a red * and won't submit without them; the server checks them too.
+- **Receipt scanning uses `ocr/send_ocr_data` (upload → `file_id`) + `ocr/get_ocr_data`**, which only read the file. **Never use `expense/scan`** — it creates a final expense straight away (a test expense was recorded that way by mistake on 2026-12-07). On Save, `expense/create` with `file_id` attaches the scanned file.
+- `supplier/get_list|add|update|delete`, `expense_type/get_list|add|update|delete` (add/update need `deductable_expense` + `deductable_vat`; new types copy the account's most common setting). iCount refuses to delete a supplier or type that has expenses.
+- Searches with no results come back as an **error** (`no_results`) — `listOrEmpty()` in `_shared/expenses.ts` turns that into an empty list.
+- Issued documents can't be deleted, only cancelled (`doc/cancel` creates a cancelling document).
+
+**Confirmed in testing (2026-12-06/07)**: card clearing works on page 9 with the Simulator cards; the IPN arrives once per successful payment and our checks pass; iCount emails the receipt itself. A foreign test card (`4111…`) doesn't need an ID; Israeli cards do — the page now asks for the ID in every case.
 
 ---
 
@@ -99,14 +111,14 @@ The app will be submitted to the **Apple App Store** and **Google Play** soon. A
 - **Public pages (EAS Hosting)**: everything in `public/` is deployed to https://rsyoga.expo.app with `npm run deploy:site`. Only `public/` is deployed — the web app itself is not published. Put the privacy policy and terms there too (`public/privacy.html`, `public/terms.html`) and redeploy.
 - **Pending with Ronny**: the deletion page promises email requests are handled within 30 days with a confirmation email — confirm she is OK with that wording.
 - **Email deletion requests**: the page promises deletion within 30 days plus a confirmation email. To process one, find the user in Supabase → Authentication → Users, then in the SQL editor run `select public._delete_client('<user id>');` (frees their upcoming spots, then deletes). Do not delete the user straight from the Auth dashboard — that skips the waitlist promotion.
-- When online payment is built, check whether `pass_orders` must be kept for tax/accounting after a client is deleted (anonymise instead of cascade-deleting).
+- `pass_orders` outlive a deleted client (0016: `client_id` → `ON DELETE SET NULL`), since the receipt in iCount is a tax record. The iCount client card is never deleted.
 - Sign in with Apple is only required if we add a third-party social login (Google, Facebook…). Email + password alone does not need it.
 
 **Privacy & legal**
 - A **privacy policy**, reachable from inside the app (Profile) **and** as a public URL in both store listings.
 - **Terms of use**, including the pass, refund and cancellation rules.
 - Apple **App Privacy** labels and the Google Play **Data safety** form must match what we actually collect: email, name, push token, booking and purchase history.
-- Permission prompts must have clear purpose strings. The photo-library text is set by the `expo-image-picker` plugin in `app.json` (`photosPermission`); camera and microphone are turned off there (`false`) because the app never uses them — re-enable with a purpose string if that changes. Notifications already prompt.
+- Permission prompts must have clear purpose strings. The `expo-image-picker` plugin in `app.json` sets the photo-library text (`photosPermission`: class pictures and expense receipts) and the camera text (`cameraPermission`: the owner photographs expense receipts); the microphone is off (`false`) because the app never records. Notifications already prompt.
 - `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` is already set in `app.json`.
 
 **Payments**
@@ -128,7 +140,17 @@ The app will be submitted to the **Apple App Store** and **Google Play** soon. A
 - Authentication with row-level security (RLS) enforced per role
 - All application data (classes, bookings, passes, profiles)
 - All booking and credit logic lives in `SECURITY DEFINER` Postgres functions; clients have no direct write access to `bookings`, `client_passes`, `pass_orders` or `credit_ledger`
-- No Edge Functions are deployed in the repo at the moment (the old post-lesson ones were removed)
+- **Edge Functions** (`supabase/functions/`, Deno; shared code in `_shared/`: `icount.ts` API client, `auth.ts` caller + role from the JWT, `expenses.ts` expense/supplier/OCR helpers). Deploy every function that imports a changed `_shared` file — each one bundles its own copy.
+
+| Function | Who | What |
+|---|---|---|
+| `create-checkout` | signed-in user | Starts a pass purchase on iCount page 9 (see "Online payment") |
+| `icount-ipn` | iCount (no JWT) | Verifies the payment notice and grants the pass |
+| `expenses` | owner | `options` (types, doctypes, all suppliers), `list`, `scan` (OCR only), `create`, `supplier_add/rename/delete`, `type_add/rename/delete` |
+| `instructor-pay` | owner | `link` (instructor → iCount supplier card), `record` (month's payment as an iCount expense + `instructor_payouts` row) |
+| `reports` | owner | `month` (income docs + expenses), `file` (.xlsx, base64), `preview` (HTML table) |
+
+- Secrets: `ICOUNT_TOKEN`, `ICOUNT_PAYPAGE_ID` (see "iCount API reference"). A leftover `icount-check` function (temporary diagnostics, switched off) should be deleted in the dashboard.
 
 ---
 
@@ -154,6 +176,8 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `0013_class_presets.sql` | `class_presets` table (staff-editable categories + lesson names); drops the fixed category check; old categories mapped to Group Lesson / Special; renaming a category preset renames it on its classes |
 | `0014_group_yoga_and_roles.sql` | Renames category "Group Lesson" → "Group Yoga" (new default); `owner_set_role()` |
 | `0015_class_images.sql` | `classes.image_url` (default `'preset:1'`), returned by `get_classes_for_date` / `get_class_by_id`; public `class-images` bucket, staff-only upload/delete |
+| `0016_icount.sql` | `profiles.icount_client_id` / `icount_supplier_id`; `pass_orders` + `ipn_secret`, `sale_url`, `icount_doctype/docnum/doc_url`, `failure_reason`, `client_id` → SET NULL, clients read own orders (never `ipn_secret`); `fulfill_pass_order` rewritten; `report_runs` (unused) |
+| `0017_instructor_pay.sql` | `bookings.cancelled_at` + `forfeited` (set by `cancel_booking`, back-filled from the ledger); `instructor_rates`, `instructor_payouts`; billable-participant counting |
 
 | Table | Key columns |
 |---|---|
@@ -163,9 +187,14 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `bookings` | `class_id`, `client_id`, `status` (`confirmed` \| `waitlist` \| `cancelled`), `attended`, `pass_id` (pass that paid; null on waitlist) |
 | `pass_products` | catalog: `name_he`, `name_en`, `kind` (`single` \| `punch` \| `unlimited`), `credits` (null = unlimited), `validity_days`, `price`, `active`, `sort_order` |
 | `client_passes` | `client_id`, `product_id`, `kind`, `credits_total`, `credits_remaining` (null = unlimited), `expires_at`, `source` (`purchase` \| `staff_grant`), `granted_by`, `order_id` |
-| `pass_orders` | online purchase attempts (unused until payment is built): `client_id`, `product_id`, `amount`, `status`, `provider`, `provider_ref`, `paid_at` |
+| `pass_orders` | online purchases: `client_id` (null after account deletion), `product_id`, `amount`, `status` (`pending` \| `paid` \| `failed`), `provider`, `provider_ref`, `paid_at`, `ipn_secret` (never readable by clients), `sale_url`, `icount_doctype`, `icount_docnum`, `icount_doc_url` |
 | `credit_ledger` | audit trail: `client_id`, `pass_id`, `booking_id`, `delta`, `reason`, `note`, `created_by` |
 | `studio_settings` | single row: `cancel_cutoff_hours` |
+| `instructor_rates` | `lesson_kind` (`group` \| `private`), `amount` per billable participant, `effective_from` (past months keep their rate), `instructor_id` (null = studio-wide; a row overrides it for one instructor). Staff read, owner writes |
+| `instructor_payouts` | one per instructor per month: counts, `amount_due`, `amount_paid`, instructor's document type/number, `icount_expense_id`. Owner reads all, an instructor their own; written by `instructor-pay` |
+| `report_runs` | from the dropped monthly-email plan; unused |
+
+`profiles` also has `icount_client_id` (set on first purchase) and `icount_supplier_id` (instructors), written only by Edge Functions. `bookings` also has `cancelled_at` and `forfeited`.
 
 | Function | Who | What |
 |---|---|---|
@@ -177,9 +206,11 @@ Live on the remote project (`upesszjbmbhaflwanygq`). Applied via migrations:
 | `get_clients_overview()` | staff | Every client with their balance |
 | `fulfill_pass_order(order_id, provider_ref)` | service role | Marks an order paid and grants the pass (for the future IPN function) |
 | `owner_set_role(user_id, role)` | owner only | Client ↔ instructor. Not for owners or yourself; refuses `has_upcoming_classes` (DETAIL = count) when removing an instructor who still teaches |
+| `get_instructor_month(month)` | staff | Per instructor: group / private billable counts, amount due, paid amount + date. Owner sees all, an instructor only themselves |
+| `get_instructor_month_classes(month, instructor)` | owner, or that instructor | The month's started classes with billable count, rate and amount |
 | `delete_my_account()` | clients only | Cancels upcoming bookings (promoting waitlists), then deletes the auth user; staff get `staff_account` |
 
-Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`, `_delete_client`) are internal helpers with EXECUTE revoked from API roles.
+Functions prefixed `_` (`_grant_pass`, `_usable_pass`, `_charge_pass`, `_refund_pass`, `_promote_waitlist`, `_delete_client`, `_instructor_rate`, `_instructor_month_classes`, `_instructor_month`) are internal helpers with EXECUTE revoked from API roles.
 
 Role assignment: new sign-ups default to `client`. Pre-seeded roles are stored in `public.role_grants (email, role)` and applied automatically by the `handle_new_user` trigger on first sign-up.
 
@@ -293,11 +324,11 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 - `@react-native-community/datetimepicker` — date/time picker used in create-class form
 
 - `expo-notifications` — push token is registered on login (`src/lib/auth.tsx`); no notifications are sent yet
-- `react-native-webview` — kept for the future payment checkout
+- `react-native-webview` — iCount payment page (`app/checkout/[orderId].tsx`) and the report preview (`app/reports/preview.tsx`)
+- `expo-document-picker` — PDF receipts; `expo-file-system` — reads picked files natively (`File.base64()`) and writes report files; `expo-sharing` — shares the Excel reports
+- `expo-image-picker` — class pictures and receipt photos. Don't ask it for `base64` (it freezes the camera screen on full-size photos); read the file afterwards, and wait for an `Alert` menu to close before launching it (`chooseReceipt` in `src/components/ReceiptAttachment.tsx`)
 - `react-native-keyboard-controller` — `KeyboardProvider` + one `KeyboardToolbar` (Done button) in `app/_layout.tsx`. **Any screen with a text box must scroll with `KeyboardAwareScrollView`** (`bottomOffset={KEYBOARD_OFFSET}` from `src/lib/keyboard.ts`) so the field stays above the keyboard; `SubScreen` and `ClassForm` already do
 
-**Planned:**
-- Payment provider integration (see "Online payment" above) — last step
 
 ---
 
@@ -316,6 +347,7 @@ Standalone React DOM entry, separate from the Expo Router native flow. Currently
 | 7 — Post-lesson payment flow | `feature/payments` | Merged, then **removed** by Step 8 |
 | 8 — Prepaid passes & credits | `feature/passes-credits` | Merged to master |
 | 9 — Expo SDK 54 → 58 upgrade | `chore/expo-sdk-58` | Merged to master |
+| 10 — iCount: payments, expenses, instructor pay, reports | `feature/icount-*`, `feature/expense*`, `feature/instructor-pay`, `feature/monthly-reports`, `feature/supplier-*`, `feature/checkout-id` … | Merged to master 2026-12-07 |
 
 **Step 3 details:** Login (`app/(auth)/login.tsx`) + signup (`app/(auth)/signup.tsx`) screens; `AuthProvider` in `src/lib/auth.tsx`; session-aware redirect in `app/index.tsx`; splash waits for both fonts + auth (`RootLayoutInner` pattern in `app/_layout.tsx`); profile tab wired to real auth data with sign-out.
 
@@ -357,11 +389,20 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 - `app/clients/index.tsx` + `app/clients/[id].tsx` — staff client list with balances; owner-only "Add Pass"; ledger history
 - `app/(tabs)/manage.tsx` — "Clients & Passes" row opens Clients; cancelling a class calls `cancel_class`
 
+### Completed — Step 10: iCount (Dec 2026)
+
+- **Payments**: see "Online payment (iCount)". Switched off on master until go-live.
+- **Expenses** (owner; Manage → Expenses, `app/expenses/`): the month's expenses read live from iCount (including ones entered there). One **New Expense** button; in the form, **Scan Receipt** (camera, gallery or PDF) fills the fields from iCount's OCR, the owner reviews them, and only **Save** creates the expense. Required fields are marked and checked. "Edit lists" opens **Suppliers** (`suppliers.tsx`) and **Expense Types** (`types.tsx`), both edited directly in iCount. The supplier box is a searchable dropdown with "Add new supplier" (name, ID/business number with check digit, email).
+- **Instructor pay** (`app/instructors/`): billable participant = confirmed booking, or cancelled after the no-refund cutoff, in a class that already started; private if the category contains "private". Owner sets group / private rates and records each month's payment (with a Scan Receipt option) as an iCount expense under the instructor's supplier card; instructors see their own counts ("My Lessons Count"). The owner's own classes are counted but not paid.
+- **Monthly Reports** (owner; `app/reports/`): Income | Expenses tabs for any month, read live from iCount; **View** shows the spreadsheet in the app, **Share** creates an Excel file (Hebrew, RTL, total row). Cancelled receipts and their cancellations net to zero.
+
 ### Not done yet
 
+- **Going live with payments**: run the declined-card Simulator test (`4580000000000000` → no pass, order not paid); switch iCount from the Simulator to real clearing; replace the token with a limited one (see "iCount API reference"); publish `public/terms.html` and turn on `require_tos` + `tos_link` on page 9; then set `CHECKOUT_AVAILABLE = true`.
+- A test expense created by the old `expense/scan` on 2026-12-07 is still in iCount — delete it there.
 - **Store-readiness items** (see "App Store & Play Store readiness"): privacy policy, terms of use, privacy labels / Data safety, demo account
 - Studio WhatsApp group link, Instagram and Facebook: add to `src/config.ts` (`STUDIO_CONTACT`) when they exist
-- Online payment via iCount (hosted payment page in WebView + IPN Edge Function). **Last step of the app.**
+- Delete replaced class pictures and unused OCR uploads (both stay in storage today)
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)
 - Push to a client when promoted from the waitlist
 - i18n polish — Hebrew translations audit, RTL check on all new screens, auto-detect device locale

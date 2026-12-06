@@ -142,6 +142,20 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  reports: string;
+  reportsRowSub: string;
+  reportsSub: string;
+  reportsHint: string;
+  incomeReport: string;
+  expensesReport: string;
+  reportSummary: (count: number, total: string) => string;
+  downloadShare: string;
+  noIncome: string;
+  docCancelled: string;
+  docCancellation: string;
+  reportLoadFailed: string;
+  reportFileFailed: string;
+  shareUnavailable: string;
   newSupplierTitle: string;
   supplierNameLabel: string;
   supplierVatLabel: string;
@@ -432,6 +446,20 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  reports: 'Monthly Reports',
+  reportsRowSub: 'Income and expenses for the accountant',
+  reportsSub: 'Read live from iCount. Download or share each report as an Excel file.',
+  reportsHint: 'Includes everything in iCount for that month, also documents and expenses entered directly in iCount. Tap an income document to open it.',
+  incomeReport: 'Income',
+  expensesReport: 'Expenses',
+  reportSummary: (count, total) => `${count} ${count === 1 ? 'item' : 'items'} · ${total}`,
+  downloadShare: 'Download / Share',
+  noIncome: 'No income documents this month',
+  docCancelled: 'Cancelled',
+  docCancellation: 'Cancellation document',
+  reportLoadFailed: 'Could not load the reports from iCount.',
+  reportFileFailed: 'Could not create the report file.',
+  shareUnavailable: 'Sharing is not available on this device.',
   newSupplierTitle: 'New Supplier',
   supplierNameLabel: 'Supplier name',
   supplierVatLabel: 'ID / business number (ת.ז./ע.מ./ח.פ.)',

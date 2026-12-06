@@ -64,6 +64,8 @@ Docs: https://apiv3.icount.co.il/ (read 2026-12-04). The page is script-rendered
 
 - **Calls**: `POST` JSON to `https://api.icount.co.il/api/v3.php/<module>/<method>`.
 - **Account**: Advanced plan. The **iCount Simulator** provides test card numbers (some approve, others return specific errors); test the whole purchase flow with it before going live.
+- **The studio is an exempt dealer (עוסק פטור)** (confirmed 2026-12-06). It issues **receipts (קבלה)** only — no tax invoices, no VAT on its prices. Payment page 9 issues a `receipt`, and iCount emails it to the client itself.
+- **Accountant reports live in the app**, not by email (decided 2026-12-06): Manage → Monthly Reports (`app/reports/index.tsx`, `reports` Edge Function) shows the month's income documents and expenses read live from iCount, and the owner downloads or shares each as an Excel file. `report_runs` (from 0016) is unused.
 - **Token setup** (create it only when this step is built): a dedicated iCount user with only the permissions needed (payment pages, documents read), token with **no expiry and no refresh token** (`no_refresh`). A stateless Edge Function can't safely rotate refresh tokens, and the token is revocable at any time. Store it with `supabase secrets set ICOUNT_TOKEN=…` — never paste it into chat, code or git.
 - **Auth**: use an API token (`Authorization: Bearer …`), created in iCount's API Tokens settings. It has the permissions of its user, so use a dedicated limited user. It goes **only** in Edge Function secrets — never in the app, `EXPO_PUBLIC_*` or git. (`sid` and `cid`/`user`/`pass` auth also exist; don't use them.)
 
@@ -83,7 +85,7 @@ Docs: https://apiv3.icount.co.il/ (read 2026-12-04). The page is script-rendered
 - `webhook/*` registers account-wide webhooks; the per-sale `ipn_url` is enough for us.
 - `cc/*` and `cc_storage/*` take raw card data — **don't use them**; card details stay on iCount's hosted page.
 
-**To confirm before building** (not answered by the docs): the IPN body format; retry schedule; how the Simulator is switched on for payment pages; which `doctype` the studio's accountant wants; that card clearing is connected on the account.
+**To confirm before building** (not answered by the docs): the IPN body format; retry schedule; how the Simulator is switched on for payment pages; that card clearing is connected on the account.
 
 ---
 

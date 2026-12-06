@@ -18,8 +18,11 @@ export const CHECKOUT_AVAILABLE = false;
 /** Where iCount sends the buyer after paying; the WebView stops there. */
 export const CHECKOUT_RETURN_URL = 'https://rsyoga.expo.app/checkout/done.html';
 
+/** What the app fills in on the payment page (the client still types their ID). */
+export type CheckoutPrefill = { firstName: string; lastName: string; email: string };
+
 export type CheckoutResult =
-  | { ok: true; orderId: string; paymentUrl: string }
+  | { ok: true; orderId: string; paymentUrl: string; prefill: CheckoutPrefill }
   | { ok: false; error: string };
 
 export async function startCheckout(productId: string): Promise<CheckoutResult> {
@@ -27,7 +30,12 @@ export async function startCheckout(productId: string): Promise<CheckoutResult> 
   if (error || !data?.saleUrl) {
     return { ok: false, error: data?.error ?? error?.message ?? 'payment_unavailable' };
   }
-  return { ok: true, orderId: data.orderId, paymentUrl: data.saleUrl };
+  return {
+    ok: true,
+    orderId: data.orderId,
+    paymentUrl: data.saleUrl,
+    prefill: data.prefill ?? { firstName: '', lastName: '', email: '' },
+  };
 }
 
 export type OrderStatus = 'pending' | 'paid' | 'failed';

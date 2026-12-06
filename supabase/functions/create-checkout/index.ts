@@ -32,6 +32,24 @@ Deno.serve(async (req) => {
   const { data: profile } = await admin
     .from('profiles').select('display_name, preferred_language, icount_client_id').eq('id', caller.id).single();
   const name = profile?.display_name?.trim() || caller.email || 'Client';
+  // For filling in the payment page (iCount doesn't prefill it itself)
+  const parts = (profile?.display_name ?? '').trim().split(/\s+/).filter(Boolean);
+  const firstName = parts.length > 1 ? parts.slice(0, -1).join(' ') : (parts[0] ?? '');
+  const lastName = parts.length > 1 ? parts[parts.length - 1] : '';
+
+  // The payment page must ask for the ID, full name and email. If those
+  // settings were ever switched off in iCount, refuse instead of selling.
+  try {
+    const page = (await icount('paypage', 'info', { paypage_id: paypageId })).paypage_info ?? {};
+    const on = (v: unknown) => v === true || v === 1 || v === '1';
+    if (!on(page.require_id) || !on(page.require_fname_lname) || !on(page.require_email)) {
+      console.error('paypage settings: ID / name / email not required', paypageId);
+      return json({ error: 'payment_unavailable' }, 503);
+    }
+  } catch (e) {
+    console.error('paypage info failed', e);
+    return json({ error: 'payment_unavailable' }, 502);
+  }
   const lang = profile?.preferred_language === 'en' ? 'en' : 'he';
 
   const { data: order, error: orderErr } = await admin
@@ -72,16 +90,23 @@ Deno.serve(async (req) => {
         quantity: 1,
       }],
       client_name: name,
+      ...(firstName ? { first_name: firstName } : {}),
+      ...(lastName ? { last_name: lastName } : {}),
       email: caller.email ?? undefined,
       page_lang: lang,
       success_url: `${base}&result=success`,
       failure_url: `${base}&result=failure`,
-      cancel_url: `${base}&result=cancel`,
+      // No cancel_url: it adds a "חזרה" link that cancels the sale on a
+      // stray tap. The app's X closes the page instead.
       ipn_url: ipnUrl,
     });
 
     await admin.from('pass_orders').update({ sale_url: sale.sale_url, provider_ref: sale.sale_uniqid }).eq('id', order.id);
-    return json({ orderId: order.id, saleUrl: sale.sale_url });
+    return json({
+      orderId: order.id,
+      saleUrl: sale.sale_url,
+      prefill: { firstName, lastName, email: caller.email ?? '' },
+    });
   } catch (e) {
     console.error('generate_sale failed', e);
     await admin.from('pass_orders')

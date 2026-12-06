@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { SubScreen, Card } from '@/src/components';
+import { SubScreen, Card, EditableRow } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale, type Translations } from '@/src/i18n';
 import { addExpenseType, deleteExpenseType, fetchExpenseOptions, renameExpenseType } from '@/src/lib/expenses';
@@ -13,59 +13,6 @@ function errorText(t: Translations, e: unknown): string {
   const msg = (e as Error)?.message ?? '';
   if (msg.includes('expense_type_not_deletable')) return t.expenseTypeInUse;
   return t.expenseTypeSaveFailed;
-}
-
-/** One type: its name, a pencil for inline rename and a delete button. */
-function TypeRow({ type, onRename, onDelete }: {
-  type: ExpenseType;
-  onRename: (name: string) => Promise<boolean>;
-  onDelete: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(type.name);
-  const [busy, setBusy] = useState(false);
-
-  async function save() {
-    const name = draft.trim();
-    if (!name || name === type.name) { setDraft(type.name); setEditing(false); return; }
-    setBusy(true);
-    const ok = await onRename(name);
-    setBusy(false);
-    if (ok) setEditing(false);
-  }
-
-  if (editing) {
-    return (
-      <View style={styles.row}>
-        <TextInput
-          style={[styles.input, styles.rowInput]}
-          value={draft}
-          onChangeText={setDraft}
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={save}
-          editable={!busy}
-        />
-        {busy ? <ActivityIndicator color={colors.primary} /> : (
-          <TouchableOpacity onPress={save} hitSlop={8}>
-            <Ionicons name="checkmark-circle" size={26} color={colors.primary} />
-          </TouchableOpacity>
-        )}
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowName}>{type.name}</Text>
-      <TouchableOpacity onPress={() => { setDraft(type.name); setEditing(true); }} hitSlop={8}>
-        <Ionicons name="pencil" size={18} color={colors.fgMuted} />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={onDelete} hitSlop={8}>
-        <Ionicons name="trash-outline" size={18} color={colors.destructive} />
-      </TouchableOpacity>
-    </View>
-  );
 }
 
 /**
@@ -151,7 +98,7 @@ export default function ExpenseTypesScreen() {
           {types.map((ty, i) => (
             <View key={ty.id}>
               {i > 0 && <View style={styles.divider} />}
-              <TypeRow type={ty} onRename={(name) => rename(ty.id, name)} onDelete={() => confirmDelete(ty)} />
+              <EditableRow name={ty.name} onRename={(name) => rename(ty.id, name)} onDelete={() => confirmDelete(ty)} />
             </View>
           ))}
           {types.length > 0 && <View style={styles.divider} />}

@@ -62,6 +62,8 @@ export default function NewExpenseScreen() {
       .then((o) => {
         setOptions(o);
         setTypeId((cur) => (cur !== null && o.types.some((ty) => ty.id === cur) ? cur : null));
+        // A supplier renamed or deleted on the Suppliers screen
+        setSupplier((cur) => (cur ? o.suppliers.find((x) => x.id === cur.id) ?? null : cur));
         // Scan: select the supplier iCount recognised, if it is in the list
         if (scanSupplierId) {
           const s = o.suppliers.find((x) => x.id === scanSupplierId);
@@ -135,8 +137,15 @@ export default function NewExpenseScreen() {
         </View>
       )}
 
-      <Text style={styles.label}>{t.supplier}</Text>
+      <View style={[styles.labelRow, styles.labelRowFirst]}>
+        <Text style={[styles.label, styles.labelInRow]}>{t.supplier}</Text>
+        <TouchableOpacity onPress={() => router.push('/expenses/suppliers' as any)} hitSlop={8}>
+          <Text style={styles.editLink}>{t.editPresets}</Text>
+        </TouchableOpacity>
+      </View>
       <SupplierPicker
+        // Remount when the selection (or its name) changes, so the box shows it
+        key={supplier ? `${supplier.id}:${supplier.name}` : 'none'}
         suppliers={options.suppliers}
         value={supplier}
         onChange={setSupplier}
@@ -240,6 +249,7 @@ export default function NewExpenseScreen() {
 const styles = StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing[4], marginBottom: spacing[2] },
   labelInRow: { marginTop: 0, marginBottom: 0 },
+  labelRowFirst: { marginTop: spacing[2] },
   editLink: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
   scanCard: {

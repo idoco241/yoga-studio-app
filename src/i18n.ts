@@ -142,6 +142,14 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  suppliers: string;
+  suppliersHint: string;
+  searchSuppliers: string;
+  addSupplier: string;
+  deleteSupplierBody: string;
+  supplierInUse: string;
+  supplierNameTaken: string;
+  supplierSaveFailed: string;
   reviewScan: string;
   scanReviewHint: string;
   scanUnreadHint: string;
@@ -455,6 +463,14 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  suppliers: 'Suppliers',
+  suppliersHint: 'Suppliers are kept in iCount. Changes here are made in iCount, and suppliers added there appear here.',
+  searchSuppliers: 'Search suppliers',
+  addSupplier: 'Add supplier',
+  deleteSupplierBody: 'The supplier will be deleted in iCount.',
+  supplierInUse: "iCount can't delete a supplier that has expenses recorded.",
+  supplierNameTaken: 'A supplier with this name already exists.',
+  supplierSaveFailed: 'Could not save the change in iCount. Try again.',
   reviewScan: 'Review Scanned Receipt',
   scanReviewHint: 'iCount filled in what it read from the receipt. Check every field and correct anything; the expense is saved in iCount only when you press Save.',
   scanUnreadHint: 'iCount could not read the details from this receipt. Fill them in and save.',

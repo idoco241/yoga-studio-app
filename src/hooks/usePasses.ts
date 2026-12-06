@@ -125,3 +125,37 @@ export function useLedger(clientId: string | undefined, limit = 30) {
 
   return { data, loading, refetch };
 }
+
+export interface Purchase {
+  id: string;
+  name: string;
+  amount: number;
+  paidAt: Date;
+  receiptUrl: string | null;
+}
+
+/** Paid online orders for one client, with the iCount receipt link. */
+export function usePurchases(clientId: string | undefined) {
+  const [data, setData] = useState<Purchase[]>([]);
+
+  const refetch = useCallback(async () => {
+    if (!clientId) return;
+    const { data: rows } = await supabase
+      .from('pass_orders')
+      .select('id, amount, paid_at, icount_doc_url, pass_products(name_he)')
+      .eq('client_id', clientId)
+      .eq('status', 'paid')
+      .order('paid_at', { ascending: false });
+    setData((rows ?? []).map((r: any) => ({
+      id: r.id,
+      name: r.pass_products?.name_he ?? '',
+      amount: Number(r.amount),
+      paidAt: new Date(r.paid_at),
+      receiptUrl: r.icount_doc_url,
+    })));
+  }, [clientId]);
+
+  useEffect(() => { refetch(); }, [refetch]);
+
+  return { data, refetch };
+}

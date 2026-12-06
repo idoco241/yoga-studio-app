@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Icon, PillButton, PassRow, ContactList } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
@@ -29,9 +29,10 @@ export default function PassesScreen() {
 
   async function handleBuy(product: PassProduct) {
     setBuying(product.id);
-    await startCheckout(product.id);
+    const result = await startCheckout(product.id);
     setBuying(null);
-    // The checkout WebView is built together with the payment provider integration.
+    if (!result.ok) { Alert.alert(t.checkoutTitle, t.checkoutError); return; }
+    router.push({ pathname: '/checkout/[orderId]', params: { orderId: result.orderId, url: result.paymentUrl } } as any);
   }
 
   const loading = passesLoading || productsLoading;
@@ -95,7 +96,7 @@ export default function PassesScreen() {
                       onPress={() => handleBuy(product)}
                       disabled={buying !== null}
                     >
-                      {t.buy}
+                      {buying === product.id ? '…' : t.buy}
                     </PillButton>
                   )}
                 </View>

@@ -10,6 +10,8 @@
 //                          with fileId; or a photo/PDF attached as image)
 //   supplier_add { name, vatId?, email? } → new supplier in iCount
 //                             (existed: true + the existing one if the name is taken)
+//   supplier_rename { id, name } → rename a supplier in iCount
+//   supplier_delete { id }       → delete a supplier in iCount (refused if it has expenses)
 //   type_add    { name }      → new expense type in iCount
 //   type_rename { id, name }  → rename an expense type in iCount
 //   type_delete { id }        → delete an expense type in iCount (iCount refuses
@@ -119,6 +121,22 @@ Deno.serve(async (req) => {
           ...(email ? { email } : {}),
         });
         return json({ id: Number(added.supplier_id), name });
+      }
+
+      case 'supplier_rename': {
+        const name = String(body.name ?? '').trim();
+        const id = Number(body.id);
+        if (!name || !id) return json({ error: 'missing_supplier_name' }, 400);
+        await icount('supplier', 'update', { supplier_id: id, supplier_name: name });
+        return json({ id, name });
+      }
+
+      case 'supplier_delete': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'missing_supplier_id' }, 400);
+        // iCount refuses suppliers that have expenses (supplier_cannot_be_deleted)
+        await icount('supplier', 'delete', { supplier_id: id });
+        return json({ id });
       }
 
       // Expense types live in iCount: the app edits them there.

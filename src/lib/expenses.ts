@@ -74,6 +74,8 @@ export async function addSupplier(s: { name: string; vatId?: string; email?: str
   if (res.existed) throw new SupplierExists({ id: res.id, name: res.name });
   return { id: res.id, name: res.name };
 }
+export const renameSupplier = (id: number, name: string) => call({ action: 'supplier_rename', id, name });
+export const deleteSupplier = (id: number) => call({ action: 'supplier_delete', id });
 export const renameExpenseType = (id: number, name: string) => call({ action: 'type_rename', id, name });
 export const deleteExpenseType = (id: number) => call({ action: 'type_delete', id });
 

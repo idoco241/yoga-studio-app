@@ -142,6 +142,16 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  newSupplierTitle: string;
+  supplierNameLabel: string;
+  supplierVatLabel: string;
+  supplierEmailLabel: string;
+  optional: string;
+  supplierNameRequired: string;
+  supplierVatInvalid: string;
+  supplierEmailInvalid: string;
+  supplierVatDuplicate: string;
+  supplierAlreadyExists: (name: string) => string;
   supplierAddFailed: string;
   noSuppliers: string;
   addSupplierNamed: (name: string) => string;
@@ -422,6 +432,16 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  newSupplierTitle: 'New Supplier',
+  supplierNameLabel: 'Supplier name',
+  supplierVatLabel: 'ID / business number (ת.ז./ע.מ./ח.פ.)',
+  supplierEmailLabel: 'Email',
+  optional: 'Optional',
+  supplierNameRequired: 'Enter the supplier name.',
+  supplierVatInvalid: 'That ID / business number is not valid.',
+  supplierEmailInvalid: 'That email address is not valid.',
+  supplierVatDuplicate: 'iCount already has a supplier with that ID / business number.',
+  supplierAlreadyExists: (name) => `"${name}" is already a supplier in iCount, so it was selected.`,
   supplierAddFailed: 'Could not add the supplier in iCount.',
   noSuppliers: 'No suppliers in iCount yet. Type a name to add one.',
   addSupplierNamed: (name) => `Add new supplier "${name}"`,

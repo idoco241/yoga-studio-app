@@ -6,7 +6,8 @@
 //                          including ones entered directly in iCount
 //   scan   { image }     → iCount reads the receipt (photo or PDF) and creates the expense
 //   create { ... }       → expense typed by hand (optional photo or PDF attached)
-//   supplier_add { name }     → new supplier in iCount (or the existing one with that name)
+//   supplier_add { name, vatId?, email? } → new supplier in iCount
+//                             (existed: true + the existing one if the name is taken)
 //   type_add    { name }      → new expense type in iCount
 //   type_rename { id, name }  → rename an expense type in iCount
 //   type_delete { id }        → delete an expense type in iCount (iCount refuses
@@ -15,7 +16,7 @@
 // image = { base64, mimeType } — image/* or application/pdf
 import { icount, icountUpload } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
-import { createExpense, findOrAddSupplier, listOrEmpty, monthRange, toBlob, values } from '../_shared/expenses.ts';
+import { createExpense, listOrEmpty, monthRange, toBlob, values } from '../_shared/expenses.ts';
 
 /** Every supplier in iCount (the list is paged). */
 async function allSuppliers(): Promise<{ id: number; name: string }[]> {
@@ -102,8 +103,18 @@ Deno.serve(async (req) => {
       case 'supplier_add': {
         const name = String(body.name ?? '').trim();
         if (!name) return json({ error: 'missing_supplier_name' }, 400);
-        const id = await findOrAddSupplier(name);
-        return json({ id, name });
+        const vatId = String(body.vatId ?? '').replace(/\D/g, '');
+        const email = String(body.email ?? '').trim();
+        // Same name already in iCount: use that one instead of a duplicate
+        const same = (await listOrEmpty('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 }, 'suppliers'))
+          .find((s) => String(s.supplier_name).trim().toLowerCase() === name.toLowerCase());
+        if (same) return json({ id: Number(same.supplier_id), name: String(same.supplier_name), existed: true });
+        const added = await icount('supplier', 'add', {
+          supplier_name: name,
+          ...(vatId ? { vat_id: vatId } : {}),  // as text: keeps leading zeros
+          ...(email ? { email } : {}),
+        });
+        return json({ id: Number(added.supplier_id), name });
       }
 
       // Expense types live in iCount: the app edits them there.

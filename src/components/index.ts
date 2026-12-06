@@ -11,3 +11,4 @@ export { ContactList } from './ContactList';
 export { ClassForm, type ClassFormValues } from './ClassForm';
 export { ReceiptAttachment, chooseReceipt } from './ReceiptAttachment';
 export { SupplierPicker, type Supplier } from './SupplierPicker';
+export { NewSupplierModal } from './NewSupplierModal';

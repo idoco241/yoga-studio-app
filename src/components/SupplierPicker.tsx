@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, fontSize, fonts, radii } from '../theme';
 import type { Translations } from '../i18n';
-import { addSupplier } from '../lib/expenses';
+import { NewSupplierModal } from './NewSupplierModal';
 
 export type Supplier = { id: number; name: string };
 
@@ -34,7 +34,7 @@ export function SupplierPicker({ suppliers, value, onChange, onAdded, t }: {
 }) {
   const [text, setText] = useState(value?.name ?? '');
   const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false);  // new-supplier window open
 
   const query = text.trim();
   const shown = value && text === value.name ? '' : query;
@@ -54,18 +54,11 @@ export function SupplierPicker({ suppliers, value, onChange, onAdded, t }: {
     setOpen(false);
   }
 
-  async function addNew() {
-    if (!query) return;
-    setAdding(true);
-    try {
-      const created = await addSupplier(query);
-      pick(created);
-      onAdded?.(created);
-    } catch {
-      Alert.alert(t.supplier, t.supplierAddFailed);
-    } finally {
-      setAdding(false);
-    }
+  function created(s: Supplier, existed: boolean) {
+    setAdding(false);
+    pick(s);
+    if (existed) Alert.alert(t.supplier, t.supplierAlreadyExists(s.name));
+    else onAdded?.(s);
   }
 
   return (
@@ -102,15 +95,21 @@ export function SupplierPicker({ suppliers, value, onChange, onAdded, t }: {
             )}
           </ScrollView>
           {query !== '' && !exact && (
-            <TouchableOpacity style={styles.addRow} onPress={addNew} disabled={adding}>
-              {adding
-                ? <ActivityIndicator color={colors.primary} />
-                : <Ionicons name="add-circle" size={20} color={colors.primary} />}
+            <TouchableOpacity style={styles.addRow} onPress={() => setAdding(true)}>
+              <Ionicons name="add-circle" size={20} color={colors.primary} />
               <Text style={styles.addText} numberOfLines={1}>{t.addSupplierNamed(query)}</Text>
             </TouchableOpacity>
           )}
         </View>
       )}
+
+      {adding && <NewSupplierModal
+        visible
+        initialName={query}
+        onClose={() => setAdding(false)}
+        onCreated={created}
+        t={t}
+      />}
     </View>
   );
 }

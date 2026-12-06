@@ -129,6 +129,21 @@ export interface Translations {
   unlimitedLessons: string;
   passPolicy: (hours: number) => string;
   howToGetPass: string;
+  checkoutTitle: string;
+  checkoutError: string;
+  checkoutConfirming: string;
+  checkoutConfirmingBody: string;
+  checkoutPaid: string;
+  checkoutPaidBody: string;
+  checkoutPending: string;
+  checkoutPendingBody: string;
+  checkoutFailed: string;
+  checkoutFailedBody: string;
+  checkoutCancelled: string;
+  checkoutCancelledBody: string;
+  done: string;
+  purchases: string;
+  receipt: string;
   howToGetPassBody: (name: string) => string;
   usesOneLesson: (n: number) => string;
   coveredByUnlimited: string;
@@ -317,6 +332,21 @@ export const translations: Translations = {
   passPolicy: (hours) =>
     `Passes are valid for any class, counted from the day you get them. Cancel at least ${hours} hours before a class to get the lesson back.`,
   howToGetPass: 'How to get a pass',
+  checkoutTitle: 'Secure Payment',
+  checkoutError: 'Online payment is not available right now. Please try again later or contact the studio.',
+  checkoutConfirming: 'Confirming your payment…',
+  checkoutConfirmingBody: 'This usually takes a few seconds.',
+  checkoutPaid: 'Your pass is ready',
+  checkoutPaidBody: 'The pass was added to your account, and the receipt was sent to your email.',
+  checkoutPending: 'Payment received',
+  checkoutPendingBody: 'Your pass will appear in your account within a few minutes. If it does not, contact the studio.',
+  checkoutFailed: 'Payment did not go through',
+  checkoutFailedBody: 'You were not charged. You can try again with another card.',
+  checkoutCancelled: 'Payment cancelled',
+  checkoutCancelledBody: 'You were not charged.',
+  done: 'Done',
+  purchases: 'Purchases',
+  receipt: 'Receipt',
   howToGetPassBody: (name) => `Pay at the studio or contact ${name}, and the pass will be added to your account.`,
   usesOneLesson: (n) => `Booking uses 1 of your ${n} lessons`,
   coveredByUnlimited: 'Covered by your unlimited pass',

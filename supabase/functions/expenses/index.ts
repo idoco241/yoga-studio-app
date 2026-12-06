@@ -4,8 +4,10 @@
 //   options              → expense types, supplier document types, suppliers
 //   list   { month }     → that month's expenses from iCount ('YYYY-MM'),
 //                          including ones entered directly in iCount
-//   scan   { image }     → iCount reads the receipt (photo or PDF) and creates the expense
-//   create { ... }       → expense typed by hand (optional photo or PDF attached)
+//   scan   { image }     → iCount's OCR reads the receipt (photo or PDF) and returns
+//                          the fields + fileId. Creates NOTHING in the books.
+//   create { ... }       → creates the expense (typed by hand, or a reviewed scan
+//                          with fileId; or a photo/PDF attached as image)
 //   supplier_add { name, vatId?, email? } → new supplier in iCount
 //                             (existed: true + the existing one if the name is taken)
 //   type_add    { name }      → new expense type in iCount
@@ -14,9 +16,11 @@
 //                               types that can't be deleted)
 //
 // image = { base64, mimeType } — image/* or application/pdf
-import { icount, icountUpload } from '../_shared/icount.ts';
+import { icount } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
-import { createExpense, listOrEmpty, monthRange, toBlob, values } from '../_shared/expenses.ts';
+import {
+  createExpense, listOrEmpty, monthRange, readReceipt, values,
+} from '../_shared/expenses.ts';
 
 /** Every supplier in iCount (the list is paged). */
 async function allSuppliers(): Promise<{ id: number; name: string }[]> {
@@ -89,10 +93,10 @@ Deno.serve(async (req) => {
         return json({ expenses });
       }
 
+      // Reads the receipt only; nothing is saved until 'create' with fileId
       case 'scan': {
         if (!body.image?.base64) return json({ error: 'missing_image' }, 400);
-        const res = await icountUpload('expense', 'scan', {}, { field: 'scan', ...toBlob(body.image) });
-        return json({ expenseId: res.expense_id ? Number(res.expense_id) : null });
+        return json(await readReceipt(body.image));
       }
 
       case 'create': {

@@ -44,8 +44,12 @@ export interface NewExpense {
   noVat: boolean;
   date: string;          // YYYY-MM-DD
   paid: boolean;
+  /** Receipt from a VAT-exempt supplier (קבלה מעוסק פטור) */
+  supplierExempt?: boolean;
   comment?: string;
   image?: ReceiptImage;
+  /** File already uploaded by scanReceipt; attached instead of image */
+  fileId?: number;
 }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -77,9 +81,21 @@ export async function fetchExpenses(month: string): Promise<Expense[]> {
   return (await call<{ expenses: Expense[] }>({ action: 'list', month })).expenses;
 }
 
-export async function scanReceipt(image: ReceiptImage): Promise<void> {
-  await call({ action: 'scan', image: { base64: image.base64, mimeType: image.mimeType } });
+/** What iCount's OCR read from a receipt. Nothing is saved in iCount yet. */
+export interface ScannedReceipt {
+  fileId: number;        // the uploaded file; passed to createExpense on Save
+  read: boolean;
+  supplierId: number | null;
+  supplierName: string | null;
+  expenseTypeId: number | null;
+  doctype: string | null;
+  docnum: string;
+  total: number | null;
+  date: string | null;   // YYYY-MM-DD
 }
+
+export const scanReceipt = (image: ReceiptImage) =>
+  call<ScannedReceipt>({ action: 'scan', image: { base64: image.base64, mimeType: image.mimeType } });
 
 export async function createExpense(e: NewExpense): Promise<void> {
   const { image, ...rest } = e;

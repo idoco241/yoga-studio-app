@@ -1,10 +1,14 @@
 import { useCallback, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Alert } from 'react-native';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { SubScreen, PillButton, ReceiptAttachment, FieldLabel, RequiredSummary, missingInput } from '@/src/components';
+import {
+  SubScreen, PillButton, ReceiptAttachment, FieldLabel, RequiredSummary, missingInput, chooseReceipt,
+} from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
-import { fetchExpenseOptions, type ExpenseOptions, type ReceiptImage } from '@/src/lib/expenses';
+import { fetchExpenseOptions, scanReceipt, type ExpenseOptions, type ReceiptImage } from '@/src/lib/expenses';
 import { money, parseMonth, recordPayment } from '@/src/lib/instructorPay';
 
 const isInstructorType = (name: string) => /מדריכ|מורה|instructor|teacher/i.test(name);
@@ -38,6 +42,9 @@ export default function RecordPaymentScreen() {
   const [docnum, setDocnum] = useState('');
   const [noVat, setNoVat] = useState(false);
   const [image, setImage] = useState<ReceiptImage | null>(null);
+  // A receipt read by iCount: its file is attached on save (instead of image)
+  const [scanned, setScanned] = useState<{ fileId: number; uri: string; kind: string; read: boolean } | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);   // Save pressed once: show what is missing
@@ -74,6 +81,27 @@ export default function RecordPaymentScreen() {
   ].filter(Boolean) as string[];
   const show = (k: keyof typeof missing) => tried && missing[k];
 
+  const DOCTYPES = ['invoice', 'invrec', 'receipt'];
+
+  // Reads the instructor's receipt with iCount and fills the form. Saves nothing.
+  async function scan() {
+    const file = await chooseReceipt(t, t.scanReceipt);
+    if (!file) return;
+    setScanning(true);
+    try {
+      const r = await scanReceipt(file);
+      if (r.total) setAmount(String(r.total));
+      if (r.doctype && DOCTYPES.includes(r.doctype)) chooseDoctype(r.doctype);
+      if (r.docnum) setDocnum(r.docnum);
+      setImage(null);
+      setScanned({ fileId: r.fileId, uri: file.uri, kind: file.kind, read: r.read });
+    } catch {
+      Alert.alert(t.scanReceipt, t.expenseSaveFailed);
+    } finally {
+      setScanning(false);
+    }
+  }
+
   async function save() {
     setTried(true);
     if (missingNames.length > 0 || !doctype || typeId === null) { setError(null); return; }
@@ -82,7 +110,8 @@ export default function RecordPaymentScreen() {
     try {
       await recordPayment({
         instructorId: id, month, amountPaid: n, expenseTypeId: typeId,
-        doctype, docnum: docnum.trim(), noVat, image: image ?? undefined,
+        doctype, docnum: docnum.trim(), noVat,
+        ...(scanned ? { fileId: scanned.fileId } : { image: image ?? undefined }),
       });
       router.back();
     } catch (e) {
@@ -109,6 +138,28 @@ export default function RecordPaymentScreen() {
     <SubScreen title={t.recordPayment}>
       <Text style={styles.sub}>{name} · {monthLabel}</Text>
       {Number(due) > 0 && <Text style={styles.due}>{t.amountDue}: {money(Number(due))}</Text>}
+
+      {scanned ? (
+        <View style={styles.scanCard}>
+          {scanned.kind === 'pdf' ? (
+            <View style={[styles.scanThumb, styles.scanPdf]}>
+              <Ionicons name="document-text-outline" size={28} color={colors.primary} />
+            </View>
+          ) : (
+            <Image source={{ uri: scanned.uri }} style={styles.scanThumb} contentFit="cover" />
+          )}
+          <View style={styles.scanBody}>
+            <Text style={styles.scanText}>{scanned.read ? t.scanReviewHint : t.scanUnreadHint}</Text>
+            <TouchableOpacity onPress={() => setScanned(null)} hitSlop={8}>
+              <Text style={styles.remove}>{t.remove}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <PillButton variant="outline" onPress={scan} loading={scanning} fullWidth style={styles.scanBtn}>
+          {t.scanReceipt}
+        </PillButton>
+      )}
 
       <FieldLabel text={t.amountPaid} required missing={show('amount')} />
       <TextInput
@@ -156,8 +207,12 @@ export default function RecordPaymentScreen() {
         <Text style={styles.hint}>{t.addInstructorTypeHint}</Text>
       )}
 
-      <Text style={styles.label}>{t.receiptPhoto}</Text>
-      <ReceiptAttachment value={image} onChange={setImage} t={t} />
+      {!scanned && (
+        <>
+          <Text style={styles.label}>{t.receiptPhoto}</Text>
+          <ReceiptAttachment value={image} onChange={setImage} t={t} />
+        </>
+      )}
 
       <RequiredSummary missing={missingNames} show={tried} t={t} />
       {error && <Text style={styles.errorText}>{error}</Text>}
@@ -170,6 +225,15 @@ export default function RecordPaymentScreen() {
 const styles = StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing[4], marginBottom: spacing[2] },
   labelInRow: { marginTop: 0, marginBottom: 0 },
+  scanBtn: { marginTop: spacing[4] },
+  scanCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[4], padding: spacing[3], marginTop: spacing[4],
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,
+  },
+  scanThumb: { width: 60, height: 80, borderRadius: radii.sm, backgroundColor: colors.muted },
+  scanPdf: { alignItems: 'center', justifyContent: 'center' },
+  scanBody: { flex: 1, gap: spacing[2] },
+  scanText: { fontSize: fontSize.sm, color: colors.fg, lineHeight: 20 },
   editLink: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
   sub: { fontSize: fontSize.sm, color: colors.fgMuted, marginTop: -spacing[3] },

@@ -480,7 +480,7 @@ export const translations: Translations = {
   supplierNameTaken: 'A supplier with this name already exists.',
   supplierSaveFailed: 'Could not save the change in iCount. Try again.',
   reviewScan: 'Review Scanned Receipt',
-  scanReviewHint: 'iCount filled in what it read from the receipt. Check every field and correct anything; the expense is saved in iCount only when you press Save.',
+  scanReviewHint: 'iCount filled in what it read from the receipt. Check every field and correct anything; nothing is saved in iCount until you save it.',
   scanUnreadHint: 'iCount could not read the details from this receipt. Fill them in and save.',
   supplierExemptReceipt: 'Receipt from an exempt dealer (קבלה מעוסק פטור)',
   discardScan: 'Discard this scan',

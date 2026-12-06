@@ -96,6 +96,8 @@ export interface RecordPayment {
   docnum?: string;
   noVat: boolean;
   image?: ReceiptImage;
+  /** Scanned receipt already uploaded to iCount (expenses → scan) */
+  fileId?: number;
 }
 
 export async function recordPayment(p: RecordPayment): Promise<void> {
@@ -110,6 +112,7 @@ export async function recordPayment(p: RecordPayment): Promise<void> {
       docnum: p.docnum,
       noVat: p.noVat,
       ...(p.image ? { image: { base64: p.image.base64, mimeType: p.image.mimeType } } : {}),
+      ...(p.fileId ? { fileId: p.fileId } : {}),
     },
   });
   if (error || data?.error) throw new Error(data?.error ?? error?.message ?? 'failed');

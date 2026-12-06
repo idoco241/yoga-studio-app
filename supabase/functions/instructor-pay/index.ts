@@ -3,7 +3,8 @@
 //   link   { instructorId }   → make sure the instructor is a supplier in iCount
 //                               (stored in profiles.icount_supplier_id)
 //   record { instructorId, month: 'YYYY-MM', amountPaid, expenseTypeId,
-//            doctype?, docnum?, noVat?, image? }
+//            doctype?, docnum?, noVat?, image?, fileId? }
+//                             (fileId: a receipt already read by expenses → scan)
 //                             → records the month's payment as an iCount expense
 //                               under the instructor's supplier card, then saves
 //                               it in instructor_payouts (one per instructor/month)
@@ -89,6 +90,7 @@ Deno.serve(async (req) => {
         paid: true,
         comment: `שכר מדריך/ה ${name} ${m[2]}/${m[1]}: ${row.group_count} משתתפים בקבוצה, ${row.private_count} בפרטי`,
         image: body.image,
+        fileId: body.fileId,
       });
 
       const { error: insErr } = await admin.from('instructor_payouts').insert({

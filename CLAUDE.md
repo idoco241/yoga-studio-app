@@ -52,11 +52,38 @@ Payment happens **before** booking, never after a lesson.
 - **Getting a pass**: for now the owner adds it from Manage → Clients (client paid outside the app). Every movement is recorded in `credit_ledger`.
 
 ### Online payment — not built yet, do last
-The payment provider is **not chosen** (probably not Green Invoice). Expected MVP shape: pressing Buy opens the processor's hosted iframe page in a WebView, and the processor's IPN calls a Supabase Edge Function that updates the database. This is the last part of the app to be programmed — keep it as a placeholder and do not write provider-specific code before then.
+The payment provider is **iCount** (studio's Advanced account; decided 2026-12-04). MVP shape: pressing Buy opens the processor's hosted iframe page in a WebView, and the processor's IPN calls a Supabase Edge Function that updates the database. This is the last part of the app to be programmed — keep it as a placeholder and do not write provider-specific code before then.
 
 The seam is already in place:
 - `src/lib/checkout.ts` → `CHECKOUT_AVAILABLE = false` and `startCheckout(productId)` returns `{ available: false }`. While the flag is false the Passes tab shows the catalog as a **price list** with "how to get a pass" instructions and contact buttons, and **no Buy button** (a Buy button that can't buy is a store-review rejection). Flip the flag when the provider ships and the Buy buttons appear.
 - `pass_orders` table + `fulfill_pass_order(order_id, provider_ref)` (service-role only, idempotent) is what the IPN function will call to grant the pass.
+
+### iCount API reference
+
+Docs: https://apiv3.icount.co.il/ (read 2026-12-04). The page is script-rendered; the raw data is at `https://apiv3.icount.co.il/api/v3.php/help/methods/<module>?format=json&no_auth=1&no_status=1` (module list: `/new_api_docs/index.json.php`).
+
+- **Calls**: `POST` JSON to `https://api.icount.co.il/api/v3.php/<module>/<method>`.
+- **Account**: Advanced plan. The **iCount Simulator** provides test card numbers (some approve, others return specific errors); test the whole purchase flow with it before going live.
+- **Token setup** (create it only when this step is built): a dedicated iCount user with only the permissions needed (payment pages, documents read), token with **no expiry and no refresh token** (`no_refresh`). A stateless Edge Function can't safely rotate refresh tokens, and the token is revocable at any time. Store it with `supabase secrets set ICOUNT_TOKEN=…` — never paste it into chat, code or git.
+- **Auth**: use an API token (`Authorization: Bearer …`), created in iCount's API Tokens settings. It has the permissions of its user, so use a dedicated limited user. It goes **only** in Edge Function secrets — never in the app, `EXPO_PUBLIC_*` or git. (`sid` and `cid`/`user`/`pass` auth also exist; don't use them.)
+
+**Hosted payment page** — fits the flow in `src/lib/checkout.ts`:
+- `paypage/create` (once): makes the page and returns `paypage_id`. Options include `doctype` (document issued on payment), `require_tos` + `tos_link`, `page_lang`, `max_payments`.
+- `paypage/generate_sale` (per purchase): `paypage_id`, `items` or `sum` + `description`, `client_name`, `email`, `x_order_id`, `success_url`, `failure_url`, `cancel_url`, `ipn_url`, `is_iframe`, `page_lang`. Returns `sale_url`, `sale_uniqid`, `sale_sid`. Currency defaults to ILS. **`sale_url` expires after 2 hours.**
+
+**IPN** (server-to-server POST to `ipn_url` after a successful charge):
+- Fields include `cp` (page id), `sum`, `currency_code`, `confirmation_code`, `doctype`, `docnum`, `customer_id`, `customer_email`, `items_info`, `payment_date` (keeps the original date on retries).
+- **`x_order_id` is not among the documented IPN fields** — put our `pass_orders.id` in the `ipn_url` query string.
+- **No signature or HMAC is documented**, so treat the IPN as untrusted: require an unguessable per-order secret in `ipn_url`, check `sum` and `currency_code` against the order, and confirm the document with `doc/info` (`doctype` + `docnum`) before calling `fulfill_pass_order`.
+- Retries happen, so handling must stay idempotent (`fulfill_pass_order` already is).
+
+**Other modules**
+- `doc/*` (invoices and receipts: create, info, search, cancel, email, get URL) and `client/*`.
+- `hk/*` is recurring billing — not part of the MVP (passes are one-off purchases).
+- `webhook/*` registers account-wide webhooks; the per-sale `ipn_url` is enough for us.
+- `cc/*` and `cc_storage/*` take raw card data — **don't use them**; card details stay on iCount's hosted page.
+
+**To confirm before building** (not answered by the docs): the IPN body format; retry schedule; how the Simulator is switched on for payment pages; which `doctype` the studio's accountant wants; that card clearing is connected on the account.
 
 ---
 
@@ -332,7 +359,7 @@ Replaced the post-lesson payment flow (Step 7: lesson-end push, payment-review s
 
 - **Store-readiness items** (see "App Store & Play Store readiness"): privacy policy, terms of use, privacy labels / Data safety, demo account
 - Studio WhatsApp group link, Instagram and Facebook: add to `src/config.ts` (`STUDIO_CONTACT`) when they exist
-- Online payment (provider TBD — hosted iframe in WebView + IPN Edge Function). **Last step of the app.**
+- Online payment via iCount (hosted payment page in WebView + IPN Edge Function). **Last step of the app.**
 - In-app catalog / price editor for the owner (edit `pass_products` in the Supabase dashboard meanwhile; seeded prices are placeholders)
 - Push to a client when promoted from the waitlist
 - i18n polish — Hebrew translations audit, RTL check on all new screens, auto-detect device locale

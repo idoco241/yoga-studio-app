@@ -1,6 +1,6 @@
 // Online purchase of a pass.
 //
-// PLACEHOLDER — the payment provider is not chosen yet and this is the last part
+// PLACEHOLDER — the provider is iCount (see CLAUDE.md); this is the last part
 // of the app to be built. The intended flow:
 //   1. An Edge Function creates a `pass_orders` row (price read server-side) and
 //      returns the processor's hosted payment page URL.

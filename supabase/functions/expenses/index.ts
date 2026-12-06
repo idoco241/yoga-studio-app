@@ -4,7 +4,10 @@
 //   options              → expense types, supplier document types, suppliers
 //   list   { month }     → that month's expenses from iCount ('YYYY-MM'),
 //                          including ones entered directly in iCount
-//   scan   { image }     → iCount reads the receipt (photo or PDF) and creates the expense
+//   scan   { image }     → iCount reads the receipt (photo or PDF) into a draft expense
+//   scan_info    { id }       → the draft's fields, for review in the app
+//   scan_confirm { id, ... }  → save the reviewed fields and take it out of draft
+//   scan_discard { id }       → delete the draft (refused once it is no longer a draft)
 //   create { ... }       → expense typed by hand (optional photo or PDF attached)
 //   supplier_add { name, vatId?, email? } → new supplier in iCount
 //                             (existed: true + the existing one if the name is taken)
@@ -16,7 +19,9 @@
 // image = { base64, mimeType } — image/* or application/pdf
 import { icount, icountUpload } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
-import { createExpense, listOrEmpty, monthRange, toBlob, values } from '../_shared/expenses.ts';
+import {
+  confirmScanned, createExpense, discardScanned, listOrEmpty, monthRange, scannedDraft, toBlob, values,
+} from '../_shared/expenses.ts';
 
 /** Every supplier in iCount (the list is paged). */
 async function allSuppliers(): Promise<{ id: number; name: string }[]> {
@@ -98,6 +103,25 @@ Deno.serve(async (req) => {
       case 'create': {
         const expenseId = await createExpense(body);
         return json({ expenseId });
+      }
+
+      // Review of a scanned receipt (see scan above)
+      case 'scan_info': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'missing_expense_id' }, 400);
+        return json(await scannedDraft(id));
+      }
+
+      case 'scan_confirm': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'missing_expense_id' }, 400);
+        return json({ expenseId: await confirmScanned(id, body) });
+      }
+
+      case 'scan_discard': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'missing_expense_id' }, 400);
+        return json({ deleted: await discardScanned(id) });
       }
 
       case 'supplier_add': {

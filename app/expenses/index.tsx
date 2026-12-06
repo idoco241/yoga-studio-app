@@ -39,10 +39,12 @@ export default function ExpensesScreen() {
     if (!image) return;
     setScanning(true);
     try {
-      await scanReceipt(image);
-      Alert.alert(t.receiptScanned, t.receiptScannedBody);
-      setLoading(true);
-      load();
+      // iCount reads it into a draft; review and correct it before saving
+      const id = await scanReceipt(image);
+      router.push({
+        pathname: '/expenses/new',
+        params: { scanId: String(id), fileUri: image.uri, fileKind: image.kind, fileName: image.name ?? '' },
+      } as any);
     } catch {
       Alert.alert(t.expenses, t.expenseSaveFailed);
     } finally {

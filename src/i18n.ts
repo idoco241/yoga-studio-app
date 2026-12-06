@@ -142,6 +142,15 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  reviewScan: string;
+  readingReceipt: string;
+  scanReviewHint: string;
+  scanUnreadHint: string;
+  supplierExemptReceipt: string;
+  discardScan: string;
+  discardScanTitle: string;
+  discardScanBody: string;
+  discard: string;
   viewReport: string;
   reports: string;
   reportsRowSub: string;
@@ -447,6 +456,15 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  reviewScan: 'Review Scanned Receipt',
+  readingReceipt: 'iCount is reading the receipt…',
+  scanReviewHint: 'iCount filled in what it read from the receipt. Check every field and correct anything before saving.',
+  scanUnreadHint: 'iCount could not read the details from this receipt. Fill them in and save.',
+  supplierExemptReceipt: 'Receipt from an exempt dealer (קבלה מעוסק פטור)',
+  discardScan: 'Discard this scan',
+  discardScanTitle: 'Discard this scan?',
+  discardScanBody: 'The draft iCount made from this receipt will be deleted.',
+  discard: 'Discard',
   viewReport: 'View',
   reports: 'Monthly Reports',
   reportsRowSub: 'Income and expenses for the accountant',

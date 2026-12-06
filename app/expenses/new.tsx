@@ -1,12 +1,14 @@
-import { useCallback, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Platform } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Platform, Alert } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SubScreen, PillButton, ReceiptAttachment, SupplierPicker, type Supplier } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import {
-  createExpense, dayKey, fetchExpenseOptions,
+  confirmScanned, createExpense, dayKey, discardScanned, fetchExpenseOptions, fetchScannedDraft,
   type ExpenseOptions, type ReceiptImage,
 } from '@/src/lib/expenses';
 
@@ -18,10 +20,25 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
   );
 }
 
-/** Owner types an expense by hand; it is saved straight to iCount. */
+/** 'YYYY-MM-DD' → local date (null when missing). */
+function parseDay(s: string | null): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? '');
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+/**
+ * Owner enters an expense by hand, or reviews a scanned receipt.
+ * Scan mode (scanId param): iCount already read the receipt into a draft; the
+ * form starts with what it read, Save finalizes it, leaving without saving
+ * deletes the draft.
+ */
 export default function NewExpenseScreen() {
   const router = useRouter();
   const { t } = useLocale();
+  const params = useLocalSearchParams<{ scanId?: string; fileUri?: string; fileKind?: string; fileName?: string }>();
+  const scanId = params.scanId ? Number(params.scanId) : null;
+  const [scanState, setScanState] = useState<'reading' | 'read' | 'unread' | null>(scanId ? 'reading' : null);
+  const kept = useRef(false);
   const [options, setOptions] = useState<ExpenseOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -32,6 +49,7 @@ export default function NewExpenseScreen() {
   const [total, setTotal] = useState('');
   const [noVat, setNoVat] = useState(false);
   const [paid, setPaid] = useState(true);
+  const [supplierExempt, setSupplierExempt] = useState(false);
   const [date, setDate] = useState(new Date());
   const [showDate, setShowDate] = useState(false);
   const [image, setImage] = useState<ReceiptImage | null>(null);
@@ -48,6 +66,40 @@ export default function NewExpenseScreen() {
       .catch(() => setLoadError(true));
   }, []));
 
+  // Scan mode: fill the form with what iCount read
+  useEffect(() => {
+    if (!scanId) return;
+    let cancelled = false;
+    Promise.all([fetchScannedDraft(scanId), fetchExpenseOptions()])
+      .then(([d, o]) => {
+        if (cancelled) return;
+        setOptions(o);
+        const s = o.suppliers.find((x) => x.id === d.supplierId);
+        if (s) setSupplier(s);
+        if (d.expenseTypeId && o.types.some((ty) => ty.id === d.expenseTypeId)) setTypeId(d.expenseTypeId);
+        if (d.doctype) setDoctype(d.doctype);
+        if (d.docnum) setDocnum(d.docnum);
+        if (d.total) setTotal(String(d.total));
+        setNoVat(d.noVat);
+        setPaid(d.paid);
+        setSupplierExempt(d.supplierExempt);
+        const day = parseDay(d.date);
+        if (day) setDate(day);
+        setScanState(d.ready ? 'read' : 'unread');
+      })
+      .catch(() => { if (!cancelled) setScanState('unread'); });
+    return () => { cancelled = true; };
+  }, [scanId]);
+
+  // Leaving a scanned receipt without saving deletes its draft in iCount
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!scanId) return;
+    return (navigation as any).addListener('beforeRemove', () => {
+      if (!kept.current) discardScanned(scanId).catch(() => {});
+    });
+  }, [navigation, scanId]);
+
 
   async function save() {
     const amount = Number(total.replace(',', '.'));
@@ -56,18 +108,24 @@ export default function NewExpenseScreen() {
     if (!(amount > 0)) { setError(t.expenseNeedAmount); return; }
     setError(null);
     setSaving(true);
+    const values = {
+      supplierId: supplier.id,
+      expenseTypeId: typeId,
+      doctype: doctype ?? undefined,
+      docnum: docnum.trim() || undefined,
+      total: amount,
+      noVat,
+      date: dayKey(date),
+      paid,
+      supplierExempt: doctype === 'receipt' && supplierExempt,
+    };
     try {
-      await createExpense({
-        supplierId: supplier.id,
-        expenseTypeId: typeId,
-        doctype: doctype ?? undefined,
-        docnum: docnum.trim() || undefined,
-        total: amount,
-        noVat,
-        date: dayKey(date),
-        paid,
-        image: image ?? undefined,
-      });
+      if (scanId) {
+        await confirmScanned(scanId, values);
+        kept.current = true;
+      } else {
+        await createExpense({ ...values, image: image ?? undefined });
+      }
       router.back();
     } catch {
       setError(t.expenseSaveFailed);
@@ -76,9 +134,29 @@ export default function NewExpenseScreen() {
     }
   }
 
+  function discard() {
+    Alert.alert(t.discardScanTitle, t.discardScanBody, [
+      { text: t.cancel, style: 'cancel' },
+      { text: t.discard, style: 'destructive', onPress: () => router.back() },
+    ]);
+  }
+
+  const title = scanId ? t.reviewScan : t.newExpense;
+
+  if (scanState === 'reading') {
+    return (
+      <SubScreen title={title}>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.readingText}>{t.readingReceipt}</Text>
+        </View>
+      </SubScreen>
+    );
+  }
+
   if (!options) {
     return (
-      <SubScreen title={t.newExpense}>
+      <SubScreen title={title}>
         {loadError
           ? <Text style={styles.errorText}>{t.expensesLoadFailed}</Text>
           : <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>}
@@ -87,7 +165,20 @@ export default function NewExpenseScreen() {
   }
 
   return (
-    <SubScreen title={t.newExpense}>
+    <SubScreen title={title}>
+      {scanId && (
+        <View style={styles.scanCard}>
+          {params.fileKind === 'pdf' || !params.fileUri ? (
+            <View style={[styles.scanThumb, styles.scanPdf]}>
+              <Ionicons name="document-text-outline" size={28} color={colors.primary} />
+            </View>
+          ) : (
+            <Image source={{ uri: params.fileUri }} style={styles.scanThumb} contentFit="cover" />
+          )}
+          <Text style={styles.scanText}>{scanState === 'read' ? t.scanReviewHint : t.scanUnreadHint}</Text>
+        </View>
+      )}
+
       <Text style={styles.label}>{t.supplier}</Text>
       <SupplierPicker
         suppliers={options.suppliers}
@@ -137,6 +228,16 @@ export default function NewExpenseScreen() {
         placeholder={t.documentNumber}
         placeholderTextColor={colors.fgMuted}
       />
+      {doctype === 'receipt' && (
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{t.supplierExemptReceipt}</Text>
+          <Switch
+            value={supplierExempt}
+            onValueChange={(v) => { setSupplierExempt(v); if (v) setNoVat(true); }}
+            trackColor={{ true: colors.primary }}
+          />
+        </View>
+      )}
 
       <Text style={styles.label}>{t.date}</Text>
       {Platform.OS === 'ios' ? (
@@ -161,11 +262,20 @@ export default function NewExpenseScreen() {
         <Switch value={paid} onValueChange={setPaid} trackColor={{ true: colors.primary }} />
       </View>
 
-      <Text style={styles.label}>{t.receiptPhoto}</Text>
-      <ReceiptAttachment value={image} onChange={setImage} t={t} />
+      {!scanId && (
+        <>
+          <Text style={styles.label}>{t.receiptPhoto}</Text>
+          <ReceiptAttachment value={image} onChange={setImage} t={t} />
+        </>
+      )}
 
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.saveExpense}</PillButton>
+      {scanId && (
+        <TouchableOpacity onPress={discard} style={styles.discardBtn} disabled={saving}>
+          <Text style={styles.discardText}>{t.discardScan}</Text>
+        </TouchableOpacity>
+      )}
     </SubScreen>
   );
 }
@@ -175,6 +285,16 @@ const styles = StyleSheet.create({
   labelInRow: { marginTop: 0, marginBottom: 0 },
   editLink: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
+  readingText: { fontSize: fontSize.sm, color: colors.fgMuted, marginTop: spacing[3], textAlign: 'center' },
+  scanCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[4], padding: spacing[3],
+    backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,
+  },
+  scanThumb: { width: 60, height: 80, borderRadius: radii.sm, backgroundColor: colors.muted },
+  scanPdf: { alignItems: 'center', justifyContent: 'center' },
+  scanText: { flex: 1, fontSize: fontSize.sm, color: colors.fg, lineHeight: 20 },
+  discardBtn: { alignItems: 'center', paddingVertical: spacing[4] },
+  discardText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.destructive },
   label: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginBottom: spacing[2], marginTop: spacing[4] },
   input: {
     backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,

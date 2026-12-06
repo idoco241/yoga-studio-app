@@ -44,6 +44,8 @@ export interface NewExpense {
   noVat: boolean;
   date: string;          // YYYY-MM-DD
   paid: boolean;
+  /** Receipt from a VAT-exempt supplier (קבלה מעוסק פטור) */
+  supplierExempt?: boolean;
   comment?: string;
   image?: ReceiptImage;
 }
@@ -77,8 +79,39 @@ export async function fetchExpenses(month: string): Promise<Expense[]> {
   return (await call<{ expenses: Expense[] }>({ action: 'list', month })).expenses;
 }
 
-export async function scanReceipt(image: ReceiptImage): Promise<void> {
-  await call({ action: 'scan', image: { base64: image.base64, mimeType: image.mimeType } });
+/** iCount reads the receipt into a draft expense; returns its id for review. */
+export async function scanReceipt(image: ReceiptImage): Promise<number> {
+  const res = await call<{ expenseId: number | null }>({ action: 'scan', image: { base64: image.base64, mimeType: image.mimeType } });
+  if (!res.expenseId) throw new Error('scan_failed');
+  return res.expenseId;
+}
+
+/** What iCount read from a scanned receipt (empty fields when it couldn't read them). */
+export interface ScannedDraft {
+  id: number;
+  ready: boolean;
+  supplierId: number | null;
+  expenseTypeId: number | null;
+  doctype: string | null;
+  docnum: string;
+  total: number | null;
+  noVat: boolean;
+  date: string | null;
+  paid: boolean;
+  supplierExempt: boolean;
+  isDraft: boolean;
+}
+
+export const fetchScannedDraft = (id: number) => call<ScannedDraft>({ action: 'scan_info', id });
+
+/** Saves the reviewed values on the scanned expense and finalizes it. */
+export async function confirmScanned(id: number, e: Omit<NewExpense, 'image'>): Promise<void> {
+  await call({ action: 'scan_confirm', id, ...e });
+}
+
+/** Deletes a scanned draft that wasn't kept. False if it was no longer a draft. */
+export async function discardScanned(id: number): Promise<boolean> {
+  return (await call<{ deleted: boolean }>({ action: 'scan_discard', id })).deleted;
 }
 
 export async function createExpense(e: NewExpense): Promise<void> {

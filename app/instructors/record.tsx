@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Switch } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image } from 'expo-image';
-import { SubScreen, Icon, PillButton } from '@/src/components';
+import { useCallback, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { SubScreen, PillButton, ReceiptAttachment } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
-import { fetchExpenseOptions, pickReceipt, type ExpenseOptions, type ReceiptImage } from '@/src/lib/expenses';
+import { fetchExpenseOptions, type ExpenseOptions, type ReceiptImage } from '@/src/lib/expenses';
 import { money, parseMonth, recordPayment } from '@/src/lib/instructorPay';
+
+const isInstructorType = (name: string) => /מדריכ|מורה|instructor|teacher/i.test(name);
+
+/** Keeps the chosen type if it still exists, else preselects an "instructors" type. */
+function keepOrGuessType(types: { id: number; name: string }[], cur: number | null): number | null {
+  if (cur !== null && types.some((ty) => ty.id === cur)) return cur;
+  return types.find((ty) => isInstructorType(ty.name))?.id ?? null;
+}
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
@@ -34,30 +41,25 @@ export default function RecordPaymentScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reload on every visit so type changes (here or in iCount) show up
+  const loadOptions = useCallback(() => {
+    let cancelled = false;
     fetchExpenseOptions()
       .then((o) => {
+        if (cancelled) return;
         setOptions(o);
-        // Preselect an "instructors" expense type if the account has one
-        const guess = o.types.find((ty) => /מדריכ|מורה|instructor|teacher/i.test(ty.name));
-        if (guess) setTypeId(guess.id);
+        setTypeId((cur) => keepOrGuessType(o.types, cur));
       })
-      .catch(() => setLoadError(true));
-  }, []);
+      .catch(() => { if (!cancelled) setLoadError(true); });
+    return () => { cancelled = true; };
+  }, [setTypeId]);
+  useFocusEffect(loadOptions);
 
   function chooseDoctype(d: string) {
     const next = doctype === d ? null : d;
     setDoctype(next);
     // A plain receipt comes from an exempt business: no VAT
     if (next) setNoVat(next === 'receipt');
-  }
-
-  function attach() {
-    Alert.alert(t.attachReceipt, undefined, [
-      { text: t.takePhoto, onPress: async () => { const img = await pickReceipt('camera'); if (img) setImage(img); } },
-      { text: t.chooseFromGallery, onPress: async () => { const img = await pickReceipt('gallery'); if (img) setImage(img); } },
-      { text: t.cancel, style: 'cancel' },
-    ]);
   }
 
   async function save() {
@@ -128,30 +130,23 @@ export default function RecordPaymentScreen() {
         <Switch value={noVat} onValueChange={setNoVat} trackColor={{ true: colors.primary }} />
       </View>
 
-      <Text style={styles.label}>{t.expenseType}</Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, styles.labelInRow]}>{t.expenseType}</Text>
+        <TouchableOpacity onPress={() => router.push('/expenses/types' as any)} hitSlop={8}>
+          <Text style={styles.editLink}>{t.editPresets}</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.chips}>
         {options.types.map((ty) => (
           <Chip key={ty.id} label={ty.name} active={typeId === ty.id} onPress={() => setTypeId(ty.id)} />
         ))}
       </View>
-      {!options.types.some((ty) => /מדריכ|מורה|instructor|teacher/i.test(ty.name)) && (
+      {!options.types.some((ty) => isInstructorType(ty.name)) && (
         <Text style={styles.hint}>{t.addInstructorTypeHint}</Text>
       )}
 
       <Text style={styles.label}>{t.receiptPhoto}</Text>
-      {image ? (
-        <View style={styles.photoRow}>
-          <Image source={{ uri: image.uri }} style={styles.photo} contentFit="cover" />
-          <TouchableOpacity onPress={() => setImage(null)} hitSlop={8}>
-            <Text style={styles.remove}>{t.remove}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <TouchableOpacity style={styles.attach} onPress={attach}>
-          <Icon name="camera-outline" size={18} color={colors.primary} />
-          <Text style={styles.attachText}>{t.attachReceipt}</Text>
-        </TouchableOpacity>
-      )}
+      <ReceiptAttachment value={image} onChange={setImage} t={t} />
 
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.recordPayment}</PillButton>
@@ -161,6 +156,9 @@ export default function RecordPaymentScreen() {
 }
 
 const styles = StyleSheet.create({
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing[4], marginBottom: spacing[2] },
+  labelInRow: { marginTop: 0, marginBottom: 0 },
+  editLink: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
   sub: { fontSize: fontSize.sm, color: colors.fgMuted, marginTop: -spacing[3] },
   due: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginTop: spacing[2] },

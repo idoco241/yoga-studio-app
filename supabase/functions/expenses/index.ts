@@ -4,10 +4,14 @@
 //   options              → expense types, supplier document types, suppliers
 //   list   { month }     → that month's expenses from iCount ('YYYY-MM'),
 //                          including ones entered directly in iCount
-//   scan   { image }     → iCount reads the receipt photo and creates the expense
-//   create { ... }       → expense typed by hand (optional photo attached)
+//   scan   { image }     → iCount reads the receipt (photo or PDF) and creates the expense
+//   create { ... }       → expense typed by hand (optional photo or PDF attached)
+//   type_add    { name }      → new expense type in iCount
+//   type_rename { id, name }  → rename an expense type in iCount
+//   type_delete { id }        → delete an expense type in iCount (iCount refuses
+//                               types that can't be deleted)
 //
-// image = { base64, mimeType }
+// image = { base64, mimeType } — image/* or application/pdf
 import { icount, icountUpload } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
 import { createExpense, monthRange, toBlob, values } from '../_shared/expenses.ts';
@@ -78,6 +82,52 @@ Deno.serve(async (req) => {
       case 'create': {
         const expenseId = await createExpense(body);
         return json({ expenseId });
+      }
+
+      // Expense types live in iCount: the app edits them there.
+      case 'type_add': {
+        const name = String(body.name ?? '').trim();
+        if (!name) return json({ error: 'missing_expense_type_name' }, 400);
+        // iCount requires the deductible percentages. Use the account's most
+        // common setting (the accountant can adjust a type in iCount).
+        const list = await icount('expense_type', 'get_list', { list_type: 'array' });
+        const counts = new Map<string, number>();
+        for (const ty of values(list.expense_types)) {
+          if (ty.deductable_expense == null || ty.deductable_vat == null) continue;
+          const key = `${Number(ty.deductable_expense)}|${Number(ty.deductable_vat)}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        const common = [...counts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? '100|100';
+        const [dedExpense, dedVat] = common.split('|').map(Number);
+        const res = await icount('expense_type', 'add', {
+          expense_type_name: name,
+          deductable_expense: dedExpense,
+          deductable_vat: dedVat,
+        });
+        return json({ id: Number(res.expense_type_id) });
+      }
+
+      case 'type_rename': {
+        const name = String(body.name ?? '').trim();
+        const id = Number(body.id);
+        if (!name || !id) return json({ error: 'missing_expense_type_name' }, 400);
+        // update needs the deductible percentages too; keep the current ones
+        const info = await icount('expense_type', 'info', { expense_type_id: String(id) });
+        const cur = info.expense_type_info ?? {};
+        await icount('expense_type', 'update', {
+          expense_type_id: id,
+          expense_type_name: name,
+          ...(cur.deductable_expense != null ? { deductable_expense: Number(cur.deductable_expense) } : {}),
+          ...(cur.deductable_vat != null ? { deductable_vat: Number(cur.deductable_vat) } : {}),
+        });
+        return json({ id });
+      }
+
+      case 'type_delete': {
+        const id = Number(body.id);
+        if (!id) return json({ error: 'missing_expense_type_id' }, 400);
+        await icount('expense_type', 'delete', { expense_type_id: id });
+        return json({ id });
       }
 
       default:

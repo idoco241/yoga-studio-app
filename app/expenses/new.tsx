@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Switch, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Image } from 'expo-image';
+import { useCallback, useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Platform } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { SubScreen, Icon, PillButton } from '@/src/components';
+import { SubScreen, PillButton, ReceiptAttachment } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import {
-  createExpense, dayKey, fetchExpenseOptions, pickReceipt,
+  createExpense, dayKey, fetchExpenseOptions,
   type ExpenseOptions, type ReceiptImage,
 } from '@/src/lib/expenses';
 
@@ -40,22 +39,20 @@ export default function NewExpenseScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchExpenseOptions().then(setOptions).catch(() => setLoadError(true));
-  }, []);
+  // Reload on every visit so type changes (here or in iCount) show up
+  useFocusEffect(useCallback(() => {
+    fetchExpenseOptions()
+      .then((o) => {
+        setOptions(o);
+        setTypeId((cur) => (cur !== null && o.types.some((ty) => ty.id === cur) ? cur : null));
+      })
+      .catch(() => setLoadError(true));
+  }, []));
 
   const query = supplierName.trim().toLowerCase();
   const suggestions = (options?.suppliers ?? [])
     .filter((s) => supplierId === null && query.length > 0 && s.name.toLowerCase().includes(query))
     .slice(0, 6);
-
-  function attach() {
-    Alert.alert(t.attachReceipt, undefined, [
-      { text: t.takePhoto, onPress: async () => { const img = await pickReceipt('camera'); if (img) setImage(img); } },
-      { text: t.chooseFromGallery, onPress: async () => { const img = await pickReceipt('gallery'); if (img) setImage(img); } },
-      { text: t.cancel, style: 'cancel' },
-    ]);
-  }
 
   async function save() {
     const amount = Number(total.replace(',', '.'));
@@ -115,7 +112,12 @@ export default function NewExpenseScreen() {
         <Text style={styles.hint}>{t.newSupplierHint}</Text>
       )}
 
-      <Text style={styles.label}>{t.expenseType}</Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, styles.labelInRow]}>{t.expenseType}</Text>
+        <TouchableOpacity onPress={() => router.push('/expenses/types' as any)} hitSlop={8}>
+          <Text style={styles.editLink}>{t.editPresets}</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.chips}>
         {options.types.map((ty) => (
           <Chip key={ty.id} label={ty.name} active={typeId === ty.id} onPress={() => setTypeId(ty.id)} />
@@ -175,19 +177,7 @@ export default function NewExpenseScreen() {
       </View>
 
       <Text style={styles.label}>{t.receiptPhoto}</Text>
-      {image ? (
-        <View style={styles.photoRow}>
-          <Image source={{ uri: image.uri }} style={styles.photo} contentFit="cover" />
-          <TouchableOpacity onPress={() => setImage(null)} hitSlop={8}>
-            <Text style={styles.remove}>{t.remove}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <TouchableOpacity style={styles.attach} onPress={attach}>
-          <Icon name="camera-outline" size={18} color={colors.primary} />
-          <Text style={styles.attachText}>{t.attachReceipt}</Text>
-        </TouchableOpacity>
-      )}
+      <ReceiptAttachment value={image} onChange={setImage} t={t} />
 
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.saveExpense}</PillButton>
@@ -196,6 +186,9 @@ export default function NewExpenseScreen() {
 }
 
 const styles = StyleSheet.create({
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing[4], marginBottom: spacing[2] },
+  labelInRow: { marginTop: 0, marginBottom: 0 },
+  editLink: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   center: { paddingVertical: spacing[8], alignItems: 'center' },
   label: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginBottom: spacing[2], marginTop: spacing[4] },
   input: {

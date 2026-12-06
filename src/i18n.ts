@@ -142,6 +142,15 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  choosePdf: string;
+  attachmentTooLarge: string;
+  attachmentFailed: string;
+  expenseTypes: string;
+  expenseTypesHint: string;
+  expenseTypeSaveFailed: string;
+  expenseTypeInUse: string;
+  expenseTypeExists: string;
+  deleteExpenseTypeBody: string;
   instructorPay: string;
   instructorPayRowSub: string;
   myLessonsCount: string;
@@ -410,6 +419,15 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  choosePdf: 'PDF file',
+  attachmentTooLarge: 'That file is too large. Attach a file under 5 MB.',
+  attachmentFailed: 'Could not attach that file.',
+  expenseTypes: 'Expense Types',
+  expenseTypesHint: 'These are the expense types in iCount. Changes here are saved in iCount, and changes made in iCount appear here.',
+  expenseTypeSaveFailed: 'Could not save the change in iCount.',
+  expenseTypeInUse: 'iCount does not allow deleting this type, probably because expenses already use it.',
+  expenseTypeExists: 'That type already exists.',
+  deleteExpenseTypeBody: 'It will be deleted in iCount too.',
   instructorPay: 'Instructor Pay',
   instructorPayRowSub: 'Participants per instructor, rates and monthly payments',
   myLessonsCount: 'My Lessons Count',
@@ -468,8 +486,8 @@ export const translations: Translations = {
   documentNumber: 'Document number',
   date: 'Date',
   expensePaid: 'Already paid',
-  receiptPhoto: 'Receipt photo (optional)',
-  attachReceipt: 'Attach Receipt',
+  receiptPhoto: 'Receipt (photo or PDF, optional)',
+  attachReceipt: 'Attach Photo or PDF',
   remove: 'Remove',
   saveExpense: 'Save Expense',
   expenseNeedSupplier: 'Enter the supplier.',

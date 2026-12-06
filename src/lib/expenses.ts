@@ -1,6 +1,7 @@
 // Studio expenses live in iCount; the `expenses` Edge Function (owner only)
 // talks to iCount for the app.
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { supabase } from './supabase';
 
 export interface Expense {
@@ -21,7 +22,17 @@ export interface ExpenseOptions {
   suppliers: { id: number; name: string }[];
 }
 
-export interface ReceiptImage { base64: string; mimeType: string; uri: string }
+/** A receipt photo or PDF, ready to send to iCount. */
+export interface ReceiptImage {
+  base64: string;
+  mimeType: string;
+  uri: string;
+  kind: 'image' | 'pdf';
+  name?: string;
+}
+
+/** iCount and the Edge Function body limit: keep attachments under this size. */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
 export interface NewExpense {
   supplierId?: number;
@@ -45,6 +56,11 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 
 export const fetchExpenseOptions = () => call<ExpenseOptions>({ action: 'options' });
 
+// Expense types live in iCount; these change them there.
+export const addExpenseType = (name: string) => call({ action: 'type_add', name });
+export const renameExpenseType = (id: number, name: string) => call({ action: 'type_rename', id, name });
+export const deleteExpenseType = (id: number) => call({ action: 'type_delete', id });
+
 export async function fetchExpenses(month: string): Promise<Expense[]> {
   return (await call<{ expenses: Expense[] }>({ action: 'list', month })).expenses;
 }
@@ -62,8 +78,30 @@ export async function createExpense(e: NewExpense): Promise<void> {
   });
 }
 
-/** Camera or gallery photo of a receipt, as base64. Null when cancelled or not allowed. */
-export async function pickReceipt(source: 'camera' | 'gallery'): Promise<ReceiptImage | null> {
+async function fileToBase64(uri: string): Promise<string> {
+  const blob = await (await fetch(uri)).blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export class AttachmentTooLarge extends Error {}
+
+/**
+ * Camera photo, gallery photo or PDF of a receipt, as base64.
+ * Null when cancelled or not allowed; throws AttachmentTooLarge over the limit.
+ */
+export async function pickReceipt(source: 'camera' | 'gallery' | 'pdf'): Promise<ReceiptImage | null> {
+  if (source === 'pdf') {
+    const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    const doc = res.canceled ? null : res.assets[0];
+    if (!doc) return null;
+    if (doc.size && doc.size > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
+    return { base64: await fileToBase64(doc.uri), mimeType: 'application/pdf', uri: doc.uri, kind: 'pdf', name: doc.name };
+  }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, base64: true };
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -74,7 +112,8 @@ export async function pickReceipt(source: 'camera' | 'gallery'): Promise<Receipt
     : await ImagePicker.launchImageLibraryAsync(options);
   const asset = result.canceled ? null : result.assets[0];
   if (!asset?.base64) return null;
-  return { base64: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg', uri: asset.uri };
+  if (asset.base64.length * 0.75 > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
+  return { base64: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg', uri: asset.uri, kind: 'image', name: asset.fileName ?? undefined };
 }
 
 /** 'YYYY-MM' for a date, in local time. */

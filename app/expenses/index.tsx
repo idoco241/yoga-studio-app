@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { SubScreen, Card, Icon, PillButton } from '@/src/components';
+import { SubScreen, Card, Icon, PillButton, chooseReceipt } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
-import { fetchExpenses, monthKey, pickReceipt, scanReceipt, type Expense } from '@/src/lib/expenses';
+import { fetchExpenses, monthKey, scanReceipt, type Expense } from '@/src/lib/expenses';
 
 const money = (n: number) => `₪${n.toLocaleString('he-IL', { maximumFractionDigits: 2 })}`;
 
@@ -34,8 +34,8 @@ export default function ExpensesScreen() {
     setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
   }
 
-  async function scan(source: 'camera' | 'gallery') {
-    const image = await pickReceipt(source);
+  async function chooseScan() {
+    const image = await chooseReceipt(t, t.scanReceipt);
     if (!image) return;
     setScanning(true);
     try {
@@ -48,14 +48,6 @@ export default function ExpensesScreen() {
     } finally {
       setScanning(false);
     }
-  }
-
-  function chooseScan() {
-    Alert.alert(t.scanReceipt, undefined, [
-      { text: t.takePhoto, onPress: () => scan('camera') },
-      { text: t.chooseFromGallery, onPress: () => scan('gallery') },
-      { text: t.cancel, style: 'cancel' },
-    ]);
   }
 
   const total = expenses.reduce((sum, e) => sum + e.total, 0);
@@ -71,6 +63,10 @@ export default function ExpensesScreen() {
           {t.enterManually}
         </PillButton>
       </View>
+      <TouchableOpacity style={styles.typesLink} onPress={() => router.push('/expenses/types' as any)} hitSlop={6}>
+        <Icon name="pricetags-outline" size={16} color={colors.primary} />
+        <Text style={styles.typesLinkText}>{t.expenseTypes}</Text>
+      </TouchableOpacity>
 
       <View style={styles.monthBar}>
         <TouchableOpacity onPress={() => shiftMonth(-1)} hitSlop={10}>
@@ -120,7 +116,9 @@ export default function ExpensesScreen() {
 
 const styles = StyleSheet.create({
   sub: { fontSize: fontSize.sm, color: colors.fgMuted, marginTop: -spacing[3], marginBottom: spacing[4], lineHeight: 20 },
-  actions: { flexDirection: 'row', gap: spacing[3], marginBottom: spacing[5] },
+  actions: { flexDirection: 'row', gap: spacing[3], marginBottom: spacing[3] },
+  typesLink: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], alignSelf: 'flex-start', marginBottom: spacing[5] },
+  typesLinkText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.primary },
   action: { flex: 1 },
   monthBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

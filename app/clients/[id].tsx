@@ -6,6 +6,7 @@ import { Card, Icon, PillButton, PassRow, LedgerList } from '@/src/components';
 import { colors, spacing, fontSize, fonts } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { useAuth } from '@/src/lib/auth';
+import { linkInstructorSupplier } from '@/src/lib/instructorPay';
 import { supabase } from '@/src/lib/supabase';
 import { useClientPasses, useLedger, usePassProducts, type PassProduct } from '@/src/hooks/usePasses';
 
@@ -63,6 +64,8 @@ export default function ClientDetailScreen() {
     const { error: err } = await supabase.rpc('owner_set_role', { p_user_id: id, p_role: 'instructor' });
     setPromoting(false);
     if (err) { Alert.alert('Error', err.message); return; }
+    // Their supplier card in iCount, for paying them later (best effort; also done on first payment)
+    linkInstructorSupplier(id).catch(() => {});
     // Back to Users, where they now appear under Instructors
     router.back();
   }

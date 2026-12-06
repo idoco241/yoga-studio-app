@@ -142,6 +142,38 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  instructorPay: string;
+  instructorPayRowSub: string;
+  myLessonsCount: string;
+  myLessonsRowSub: string;
+  instructorPaySub: string;
+  instructorPayLoadFailed: string;
+  rateSaveFailed: string;
+  rateNotSet: string;
+  ownerNotPaid: string;
+  paidAmount: (amount: string) => string;
+  paidOn: (date: string) => string;
+  notPaidYet: string;
+  groupParticipants: string;
+  privateParticipants: string;
+  amountDue: string;
+  ratesTitle: string;
+  groupRate: string;
+  privateRate: string;
+  ratesHint: string;
+  recordPayment: string;
+  recordPaymentHint: string;
+  classesThisMonth: string;
+  noClassesHeld: string;
+  groupLesson: string;
+  privateLesson: string;
+  participantsCount: (n: number) => string;
+  billableHint: string;
+  amountPaid: string;
+  instructorDocument: string;
+  instructorDocNeeded: string;
+  alreadyPaid: string;
+  addInstructorTypeHint: string;
   expenses: string;
   expensesSub: string;
   expensesRowSub: string;
@@ -378,6 +410,38 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  instructorPay: 'Instructor Pay',
+  instructorPayRowSub: 'Participants per instructor, rates and monthly payments',
+  myLessonsCount: 'My Lessons Count',
+  myLessonsRowSub: 'Participants in your lessons this month',
+  instructorPaySub: 'Counts everyone who attended, plus late cancellations that were charged. On-time cancellations and cancelled classes don’t count.',
+  instructorPayLoadFailed: 'Could not load the counts.',
+  rateSaveFailed: 'Could not save the rate.',
+  rateNotSet: 'Not set',
+  ownerNotPaid: 'Owner',
+  paidAmount: (amount) => `Paid ${amount}`,
+  paidOn: (date) => `Paid on ${date}`,
+  notPaidYet: 'Not paid yet',
+  groupParticipants: 'Group participants',
+  privateParticipants: 'Private participants',
+  amountDue: 'Amount due',
+  ratesTitle: 'Pay per participant',
+  groupRate: 'Group lesson',
+  privateRate: 'Private lesson',
+  ratesHint: 'A new rate applies from today. Lessons already given keep the rate they had.',
+  recordPayment: 'Record Payment',
+  recordPaymentHint: 'Saved in iCount as an expense under the instructor’s supplier card, so it is included in the monthly report.',
+  classesThisMonth: 'Lessons this month',
+  noClassesHeld: 'No lessons given this month yet',
+  groupLesson: 'Group',
+  privateLesson: 'Private',
+  participantsCount: (n) => (n === 1 ? '1 participant' : `${n} participants`),
+  billableHint: 'Only lessons that already took place are counted.',
+  amountPaid: 'Amount paid',
+  instructorDocument: 'Instructor’s document',
+  instructorDocNeeded: 'Choose the instructor’s document type and enter its number.',
+  alreadyPaid: 'This month was already recorded for this instructor.',
+  addInstructorTypeHint: 'Tip: add an expense type such as “שכר מדריכים” in iCount for instructor payments.',
   expenses: 'Expenses',
   expensesSub: 'Saved in iCount. Expenses added directly in iCount appear here too, and all of them go into the monthly report to the accountant.',
   expensesRowSub: 'Scan receipts and track this month’s expenses',

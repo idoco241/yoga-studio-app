@@ -263,6 +263,18 @@ export default function ManageScreen() {
         <Icon name="chevron-right" size={18} color={colors.fgMuted} />
       </TouchableOpacity>
 
+      {/* Instructor pay (owner) / own lesson count (instructor) */}
+      <TouchableOpacity style={styles.clientsRow} activeOpacity={0.7} onPress={() => router.push('/instructors' as any)}>
+        <View style={styles.clientsIcon}>
+          <Icon name="people-outline" size={20} color={colors.primary} />
+        </View>
+        <View style={styles.clientsBody}>
+          <Text style={styles.clientsTitle}>{isOwner ? t.instructorPay : t.myLessonsCount}</Text>
+          <Text style={styles.clientsSub}>{isOwner ? t.instructorPayRowSub : t.myLessonsRowSub}</Text>
+        </View>
+        <Icon name="chevron-right" size={18} color={colors.fgMuted} />
+      </TouchableOpacity>
+
       {/* Owner: expenses saved in iCount */}
       {isOwner && (
         <TouchableOpacity style={styles.clientsRow} activeOpacity={0.7} onPress={() => router.push('/expenses' as any)}>

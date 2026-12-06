@@ -58,6 +58,10 @@ export const fetchExpenseOptions = () => call<ExpenseOptions>({ action: 'options
 
 // Expense types live in iCount; these change them there.
 export const addExpenseType = (name: string) => call({ action: 'type_add', name });
+
+/** Adds a supplier in iCount (or returns the existing one with that name). */
+export const addSupplier = (name: string) =>
+  call<{ id: number; name: string }>({ action: 'supplier_add', name });
 export const renameExpenseType = (id: number, name: string) => call({ action: 'type_rename', id, name });
 export const deleteExpenseType = (id: number) => call({ action: 'type_delete', id });
 

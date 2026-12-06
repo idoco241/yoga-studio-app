@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { SubScreen, Card, Icon, PillButton, chooseReceipt } from '@/src/components';
+import { SubScreen, Card, Icon, PillButton } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
-import { fetchExpenses, monthKey, scanReceipt, type Expense } from '@/src/lib/expenses';
+import { fetchExpenses, monthKey, type Expense } from '@/src/lib/expenses';
 
 const money = (n: number) => `₪${n.toLocaleString('he-IL', { maximumFractionDigits: 2 })}`;
 
-/** Owner: this month's expenses in iCount, plus scanning or typing a new one. */
+/** Owner: this month's expenses in iCount, plus recording a new one. */
 export default function ExpensesScreen() {
   const router = useRouter();
   const { t } = useLocale();
@@ -16,7 +16,6 @@ export default function ExpensesScreen() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
 
   const load = useCallback(() => {
     let cancelled = false;
@@ -34,24 +33,6 @@ export default function ExpensesScreen() {
     setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1));
   }
 
-  async function chooseScan() {
-    const image = await chooseReceipt(t, t.scanReceipt);
-    if (!image) return;
-    setScanning(true);
-    try {
-      // iCount only reads it; the expense is created when Save is pressed on review
-      const scan = await scanReceipt(image);
-      router.push({
-        pathname: '/expenses/new',
-        params: { scan: JSON.stringify(scan), fileUri: image.uri, fileKind: image.kind },
-      } as any);
-    } catch {
-      Alert.alert(t.expenses, t.expenseSaveFailed);
-    } finally {
-      setScanning(false);
-    }
-  }
-
   const total = expenses.reduce((sum, e) => sum + e.total, 0);
   const isCurrentMonth = monthKey(month) === monthKey(new Date());
 
@@ -60,9 +41,8 @@ export default function ExpensesScreen() {
       <Text style={styles.sub}>{t.expensesSub}</Text>
 
       <View style={styles.actions}>
-        <PillButton onPress={chooseScan} loading={scanning} style={styles.action}>{t.scanReceipt}</PillButton>
-        <PillButton variant="outline" onPress={() => router.push('/expenses/new' as any)} style={styles.action}>
-          {t.enterManually}
+        <PillButton onPress={() => router.push('/expenses/new' as any)} style={styles.action}>
+          {t.newExpense}
         </PillButton>
       </View>
 

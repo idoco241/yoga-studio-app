@@ -4,7 +4,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { SubScreen, PillButton, ReceiptAttachment, SupplierPicker, type Supplier } from '@/src/components';
+import {
+  SubScreen, PillButton, ReceiptAttachment, SupplierPicker, FieldLabel, RequiredSummary, missingInput, type Supplier,
+} from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import {
@@ -54,6 +56,7 @@ export default function NewExpenseScreen() {
   const [image, setImage] = useState<ReceiptImage | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);   // Save pressed once: show what is missing
 
   const scanSupplierId = scan?.supplierId ?? null;
   // Reload on every visit so type changes (here or in iCount) show up
@@ -73,18 +76,35 @@ export default function NewExpenseScreen() {
       .catch(() => setLoadError(true));
   }, [scanSupplierId]));
 
+  // The fields iCount requires to create an expense (expense/create)
+  const amount = Number(total.replace(',', '.'));
+  const missing = {
+    supplier: !supplier,
+    type: typeId === null,
+    amount: !(amount > 0),
+    doctype: !doctype,
+    docnum: !docnum.trim(),
+  };
+  const missingNames = [
+    missing.supplier && t.supplier,
+    missing.type && t.expenseType,
+    missing.amount && t.amountInclVat,
+    missing.doctype && t.supplierDocType,
+    missing.docnum && t.documentNumber,
+  ].filter(Boolean) as string[];
+  const show = (k: keyof typeof missing) => tried && missing[k];
+
   async function save() {
-    const amount = Number(total.replace(',', '.'));
-    if (!supplier) { setError(t.expenseNeedSupplier); return; }
-    if (typeId === null) { setError(t.expenseNeedType); return; }
-    if (!(amount > 0)) { setError(t.expenseNeedAmount); return; }
+    setTried(true);
+    if (missingNames.length > 0) { setError(null); return; }
+    if (!supplier || typeId === null || !doctype) return;
     setError(null);
     setSaving(true);
     const values = {
       supplierId: supplier.id,
       expenseTypeId: typeId,
-      doctype: doctype ?? undefined,
-      docnum: docnum.trim() || undefined,
+      doctype,
+      docnum: docnum.trim(),
       total: amount,
       noVat,
       date: dayKey(date),
@@ -138,7 +158,7 @@ export default function NewExpenseScreen() {
       )}
 
       <View style={[styles.labelRow, styles.labelRowFirst]}>
-        <Text style={[styles.label, styles.labelInRow]}>{t.supplier}</Text>
+        <FieldLabel text={t.supplier} required missing={show('supplier')} style={styles.labelInRow} />
         <TouchableOpacity onPress={() => router.push('/expenses/suppliers' as any)} hitSlop={8}>
           <Text style={styles.editLink}>{t.editPresets}</Text>
         </TouchableOpacity>
@@ -155,7 +175,7 @@ export default function NewExpenseScreen() {
       />
 
       <View style={styles.labelRow}>
-        <Text style={[styles.label, styles.labelInRow]}>{t.expenseType}</Text>
+        <FieldLabel text={t.expenseType} required missing={show('type')} style={styles.labelInRow} />
         <TouchableOpacity onPress={() => router.push('/expenses/types' as any)} hitSlop={8}>
           <Text style={styles.editLink}>{t.editPresets}</Text>
         </TouchableOpacity>
@@ -166,9 +186,9 @@ export default function NewExpenseScreen() {
         ))}
       </View>
 
-      <Text style={styles.label}>{t.amountInclVat}</Text>
+      <FieldLabel text={t.amountInclVat} required missing={show('amount')} />
       <TextInput
-        style={styles.input}
+        style={[styles.input, show('amount') && missingInput]}
         value={total}
         onChangeText={setTotal}
         keyboardType="decimal-pad"
@@ -180,15 +200,16 @@ export default function NewExpenseScreen() {
         <Switch value={noVat} onValueChange={setNoVat} trackColor={{ true: colors.primary }} />
       </View>
 
-      <Text style={styles.label}>{t.supplierDocument}</Text>
+      <FieldLabel text={t.supplierDocType} required missing={show('doctype')} />
       <View style={styles.chips}>
         {options.doctypes.map((d) => (
           <Chip key={d.doctype} label={d.title} active={doctype === d.doctype}
             onPress={() => setDoctype(doctype === d.doctype ? null : d.doctype)} />
         ))}
       </View>
+      <FieldLabel text={t.documentNumber} required missing={show('docnum')} />
       <TextInput
-        style={[styles.input, styles.gapTop]}
+        style={[styles.input, show('docnum') && missingInput]}
         value={docnum}
         onChangeText={setDocnum}
         placeholder={t.documentNumber}
@@ -205,7 +226,7 @@ export default function NewExpenseScreen() {
         </View>
       )}
 
-      <Text style={styles.label}>{t.date}</Text>
+      <FieldLabel text={t.date} required />
       {Platform.OS === 'ios' ? (
         <View style={styles.iosDate}>
           <DateTimePicker value={date} mode="date" display="compact" maximumDate={new Date()}
@@ -235,6 +256,7 @@ export default function NewExpenseScreen() {
         </>
       )}
 
+      <RequiredSummary missing={missingNames} show={tried} t={t} />
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.saveExpense}</PillButton>
       {scan && (

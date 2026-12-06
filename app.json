@@ -61,8 +61,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "RSYoga uses your photos so studio staff can choose a picture for a class.",
-          "cameraPermission": false,
+          "photosPermission": "RSYoga uses your photos so studio staff can choose a class picture or attach an expense receipt.",
+          "cameraPermission": "RSYoga uses the camera so the studio owner can photograph expense receipts.",
           "microphonePermission": false
         }
       ]

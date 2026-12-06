@@ -4,6 +4,7 @@ import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
+import { useAuth } from '@/src/lib/auth';
 import { useLocale, type Translations } from '@/src/i18n';
 import { useManageClasses, type ManagedClass } from '@/src/hooks/useManageClasses';
 import { supabase } from '@/src/lib/supabase';
@@ -155,6 +156,8 @@ function ClassManageCard({
 export default function ManageScreen() {
   const router = useRouter();
   const { t } = useLocale();
+  const { profile } = useAuth();
+  const isOwner = profile?.role === 'owner';
   const { data: classes, loading, error, refetch } = useManageClasses();
   const [activeInstructor, setActiveInstructor] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -259,6 +262,20 @@ export default function ManageScreen() {
         </View>
         <Icon name="chevron-right" size={18} color={colors.fgMuted} />
       </TouchableOpacity>
+
+      {/* Owner: expenses saved in iCount */}
+      {isOwner && (
+        <TouchableOpacity style={styles.clientsRow} activeOpacity={0.7} onPress={() => router.push('/expenses' as any)}>
+          <View style={styles.clientsIcon}>
+            <Icon name="receipt-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.clientsBody}>
+            <Text style={styles.clientsTitle}>{t.expenses}</Text>
+            <Text style={styles.clientsSub}>{t.expensesRowSub}</Text>
+          </View>
+          <Icon name="chevron-right" size={18} color={colors.fgMuted} />
+        </TouchableOpacity>
+      )}
 
       {/* Instructor filter bar — always visible once data loads */}
       {!loading && instructorNames.length > 0 && (

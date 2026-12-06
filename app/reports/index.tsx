@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, Alert, Linking } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SubScreen, Card, Icon } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
@@ -16,6 +16,8 @@ const shortDate = (iso: string) => {
 /** Owner: the month's income and expenses from iCount, each shareable as Excel. */
 export default function ReportsScreen() {
   const { t } = useLocale();
+  const router = useRouter();
+  const [tab, setTab] = useState<ReportKind>('income');
   // Default to last month: the one that goes to the accountant
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1));
   const [income, setIncome] = useState<IncomeRow[]>([]);
@@ -56,14 +58,18 @@ export default function ReportsScreen() {
   const incomeTotal = income.reduce((s, r) => s + r.total, 0);
   const expenseTotal = expenses.reduce((s, r) => s + r.total, 0);
 
-  function header(title: string, count: number, total: number, kind: ReportKind) {
+  function actions(kind: ReportKind, count: number, total: number) {
     return (
-      <View style={styles.sectionHead}>
-        <View style={styles.flex}>
-          <Text style={styles.sectionTitle}>{title}</Text>
-          <Text style={styles.sectionMeta}>{t.reportSummary(count, money(total))}</Text>
-        </View>
-        <TouchableOpacity style={styles.shareBtn} onPress={() => share(kind)} disabled={sharing !== null}>
+      <View style={styles.actionsRow}>
+        <Text style={[styles.sectionMeta, styles.flex]}>{t.reportSummary(count, money(total))}</Text>
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={() => router.push({ pathname: '/reports/preview', params: { month: monthKey(month), kind } } as any)}
+        >
+          <Icon name="eye-outline" size={18} color={colors.primary} />
+          <Text style={styles.shareText}>{t.viewReport}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => share(kind)} disabled={sharing !== null}>
           {sharing === kind
             ? <ActivityIndicator color={colors.primary} />
             : <Icon name="share-outline" size={18} color={colors.primary} />}
@@ -93,19 +99,27 @@ export default function ReportsScreen() {
         <Text style={styles.empty}>{t.reportLoadFailed}</Text>
       ) : (
         <>
+          {/* Tabs: tap to switch between the two reports */}
           <View style={styles.totals}>
-            <View style={styles.totalBox}>
-              <Text style={styles.totalNum}>{money(incomeTotal)}</Text>
-              <Text style={styles.totalLabel}>{t.incomeReport}</Text>
-            </View>
-            <View style={styles.totalBox}>
-              <Text style={styles.totalNum}>{money(expenseTotal)}</Text>
-              <Text style={styles.totalLabel}>{t.expensesReport}</Text>
-            </View>
+            {(['income', 'expenses'] as const).map((k) => (
+              <TouchableOpacity
+                key={k}
+                style={[styles.totalBox, tab === k && styles.totalBoxActive]}
+                onPress={() => setTab(k)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.totalNum, tab === k && styles.totalActiveText]}>
+                  {money(k === 'income' ? incomeTotal : expenseTotal)}
+                </Text>
+                <Text style={[styles.totalLabel, tab === k && styles.totalActiveText]}>
+                  {k === 'income' ? t.incomeReport : t.expensesReport}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {header(t.incomeReport, income.length, incomeTotal, 'income')}
-          {income.length === 0 ? <Text style={styles.empty}>{t.noIncome}</Text> : (
+          {tab === 'income' && actions('income', income.length, incomeTotal)}
+          {tab === 'income' && (income.length === 0 ? <Text style={styles.empty}>{t.noIncome}</Text> : (
             <Card style={styles.listCard}>
               {income.map((r, i) => (
                 <View key={`${r.doctype}-${r.docnum}`}>
@@ -129,10 +143,10 @@ export default function ReportsScreen() {
                 </View>
               ))}
             </Card>
-          )}
+          ))}
 
-          {header(t.expensesReport, expenses.length, expenseTotal, 'expenses')}
-          {expenses.length === 0 ? <Text style={styles.empty}>{t.noExpenses}</Text> : (
+          {tab === 'expenses' && actions('expenses', expenses.length, expenseTotal)}
+          {tab === 'expenses' && (expenses.length === 0 ? <Text style={styles.empty}>{t.noExpenses}</Text> : (
             <Card style={styles.listCard}>
               {expenses.map((r, i) => (
                 <View key={`${i}-${r.docnum}`}>
@@ -150,7 +164,7 @@ export default function ReportsScreen() {
                 </View>
               ))}
             </Card>
-          )}
+          ))}
           <Text style={styles.hint}>{t.reportsHint}</Text>
         </>
       )}
@@ -176,10 +190,11 @@ const styles = StyleSheet.create({
   },
   totalNum: { fontFamily: fonts.serifMd, fontSize: fontSize.xl, color: colors.fg },
   totalLabel: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: 2 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', marginTop: spacing[5], marginBottom: spacing[2], gap: spacing[3] },
-  sectionTitle: { fontFamily: fonts.sansMd, fontSize: 16, color: colors.fg },
-  sectionMeta: { fontSize: fontSize.xs, color: colors.fgMuted, marginTop: 2 },
-  shareBtn: {
+  totalBoxActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  totalActiveText: { color: colors.primaryFg },
+  actionsRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing[4], marginBottom: spacing[2], gap: spacing[2] },
+  sectionMeta: { fontSize: fontSize.xs, color: colors.fgMuted },
+  actionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingHorizontal: spacing[3], paddingVertical: spacing[2],
     borderRadius: radii.full, borderWidth: 1, borderColor: colors.primary,
   },

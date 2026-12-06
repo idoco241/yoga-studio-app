@@ -40,6 +40,10 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export const fetchMonthReport = (month: string) =>
   call<{ income: IncomeRow[]; expenses: ExpenseReportRow[] }>({ action: 'month', month });
 
+/** The report as a spreadsheet-style HTML page, for the in-app preview. */
+export const fetchReportPreview = async (month: string, kind: ReportKind) =>
+  (await call<{ html: string }>({ action: 'preview', month, kind })).html;
+
 /** Builds the .xlsx for one report and opens the share sheet. False if sharing isn't available. */
 export async function shareReport(month: string, kind: ReportKind): Promise<boolean> {
   const { filename, base64 } = await call<{ filename: string; base64: string }>({ action: 'file', month, kind });

@@ -2,7 +2,8 @@
 // POST { action, month: 'YYYY-MM' } with the user's JWT.
 //
 //   month                      → { income, expenses } rows for the screen
-//   file { kind }              → { filename, base64 } — an .xlsx of one report
+//   file    { kind }           → { filename, base64 } — an .xlsx of one report
+//   preview { kind }           → { html } — the same report as a table, for viewing in the app
 //                                (kind: 'income' | 'expenses'), Hebrew, RTL
 //
 // Income = every income document iCount issued that month (receipts for an
@@ -84,16 +85,73 @@ const EXPENSE_DOCTYPE_HE: Record<string, string> = {
   invoice: 'חשבונית מס', invrec: 'חשבונית מס קבלה', receipt: 'קבלה', credit: 'חשבונית זיכוי',
 };
 
-function workbook(title: string, header: string[], rows: (string | number)[][], total: number, totalCol: number): string {
-  const totalRow: (string | number)[] = header.map(() => '');
-  totalRow[0] = 'סה״כ';
-  totalRow[totalCol] = Math.round(total * 100) / 100;
-  const ws = XLSX.utils.aoa_to_sheet([[title], [], header, ...rows, [], totalRow]);
-  ws['!cols'] = header.map((h, i) => ({ wch: Math.max(h.length + 2, ...rows.map((r) => String(r[i] ?? '').length + 2), 10) }));
+type Sheet = { title: string; header: string[]; rows: (string | number)[][]; total: number; totalCol: number };
+
+function totalRow(s: Sheet): (string | number)[] {
+  const r: (string | number)[] = s.header.map(() => '');
+  r[0] = 'סה״כ';
+  r[s.totalCol] = Math.round(s.total * 100) / 100;
+  return r;
+}
+
+/** The report as an .xlsx file (base64), Hebrew, right-to-left. */
+function xlsx(s: Sheet): string {
+  const ws = XLSX.utils.aoa_to_sheet([[s.title], [], s.header, ...s.rows, [], totalRow(s)]);
+  ws['!cols'] = s.header.map((h, i) => ({ wch: Math.max(h.length + 2, ...s.rows.map((r) => String(r[i] ?? '').length + 2), 10) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'דוח');
   wb.Workbook = { Views: [{ RTL: true }] };
   return XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+}
+
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/** The same report as a spreadsheet-looking HTML page, for the in-app preview. */
+function html(s: Sheet): string {
+  const cell = (v: string | number, i: number) =>
+    `<td class="${i === s.totalCol ? 'num' : ''}">${esc(typeof v === 'number' ? v.toLocaleString('he-IL', { maximumFractionDigits: 2 }) : v)}</td>`;
+  const body = s.rows.map((r, n) => `<tr><th class="rn">${n + 1}</th>${r.map(cell).join('')}</tr>`).join('');
+  const tot = totalRow(s);
+  return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=4">
+<style>
+body{margin:0;font-family:-apple-system,Roboto,Arial,sans-serif;font-size:13px;color:#222;background:#fff}
+h1{font-size:16px;margin:12px}
+.wrap{overflow:auto}
+table{border-collapse:collapse;white-space:nowrap}
+td,th{border:1px solid #d0d0d0;padding:6px 10px;text-align:right}
+thead th{background:#eef3ee;font-weight:600;position:sticky;top:0}
+th.rn{background:#f5f5f5;color:#888;font-weight:400;text-align:center}
+td.num{direction:ltr;text-align:left}
+tr.total td{font-weight:700;background:#fafafa}
+.empty{padding:12px;color:#888}
+</style></head><body>
+<h1>${esc(s.title)}</h1>
+${s.rows.length === 0 ? '<div class="empty">אין נתונים לחודש זה</div>' : `<div class="wrap"><table>
+<thead><tr><th class="rn"></th>${s.header.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+<tbody>${body}<tr class="total"><th class="rn"></th>${tot.map(cell).join('')}</tr></tbody></table></div>`}
+</body></html>`;
+}
+
+async function sheet(kind: 'income' | 'expenses', month: string): Promise<Sheet> {
+  const [y, m] = month.split('-');
+  if (kind === 'income') {
+    const rows = await income(month);
+    const statusHe = { ok: '', cancelled: 'בוטל', cancellation: 'מסמך ביטול' } as const;
+    return {
+      title: `דוח הכנסות ${m}/${y}`,
+      header: ['תאריך', 'סוג מסמך', 'מספר', 'לקוח', 'פירוט', 'סכום (₪)', 'אמצעי תשלום', 'סטטוס'],
+      rows: rows.map((r) => [r.date, r.doctypeName, r.docnum, r.client, r.description, r.total, r.method, statusHe[r.status]]),
+      total: rows.reduce((s, r) => s + r.total, 0), totalCol: 5,
+    };
+  }
+  const rows = await expenses(month);
+  return {
+    title: `דוח הוצאות ${m}/${y}`,
+    header: ['תאריך', 'ספק', 'סוג הוצאה', 'סוג מסמך', 'מספר מסמך', 'סכום (₪)', 'שולם', 'טיוטה'],
+    rows: rows.map((r) => [r.date, r.supplier, r.type, EXPENSE_DOCTYPE_HE[r.doctype] ?? r.doctype, r.docnum, r.total, r.paid ? 'כן' : 'לא', r.draft ? 'כן' : '']),
+    total: rows.reduce((s, r) => s + r.total, 0), totalCol: 5,
+  };
 }
 
 Deno.serve(async (req) => {
@@ -109,7 +167,6 @@ Deno.serve(async (req) => {
   const body: any = await req.json().catch(() => ({}));
   const month = String(body.month ?? '');
   if (!/^\d{4}-\d{2}$/.test(month)) return json({ error: 'bad_month' }, 400);
-  const [y, m] = month.split('-');
 
   try {
     if (body.action === 'month') {
@@ -117,27 +174,10 @@ Deno.serve(async (req) => {
       return json({ income: inc, expenses: exp });
     }
 
-    if (body.action === 'file' && body.kind === 'income') {
-      const rows = await income(month);
-      const statusHe = { ok: '', cancelled: 'בוטל', cancellation: 'מסמך ביטול' } as const;
-      const base64 = workbook(
-        `דוח הכנסות ${m}/${y}`,
-        ['תאריך', 'סוג מסמך', 'מספר', 'לקוח', 'פירוט', 'סכום (₪)', 'אמצעי תשלום', 'סטטוס'],
-        rows.map((r) => [r.date, r.doctypeName, r.docnum, r.client, r.description, r.total, r.method, statusHe[r.status]]),
-        rows.reduce((s, r) => s + r.total, 0), 5,
-      );
-      return json({ filename: `income-${month}.xlsx`, base64 });
-    }
-
-    if (body.action === 'file' && body.kind === 'expenses') {
-      const rows = await expenses(month);
-      const base64 = workbook(
-        `דוח הוצאות ${m}/${y}`,
-        ['תאריך', 'ספק', 'סוג הוצאה', 'סוג מסמך', 'מספר מסמך', 'סכום (₪)', 'שולם', 'טיוטה'],
-        rows.map((r) => [r.date, r.supplier, r.type, EXPENSE_DOCTYPE_HE[r.doctype] ?? r.doctype, r.docnum, r.total, r.paid ? 'כן' : 'לא', r.draft ? 'כן' : '']),
-        rows.reduce((s, r) => s + r.total, 0), 5,
-      );
-      return json({ filename: `expenses-${month}.xlsx`, base64 });
+    if ((body.action === 'file' || body.action === 'preview') && (body.kind === 'income' || body.kind === 'expenses')) {
+      const sh = await sheet(body.kind, month);
+      if (body.action === 'preview') return json({ html: html(sh) });
+      return json({ filename: `${body.kind}-${month}.xlsx`, base64: xlsx(sh) });
     }
 
     return json({ error: 'unknown_action' }, 400);

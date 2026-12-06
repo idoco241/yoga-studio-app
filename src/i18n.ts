@@ -142,6 +142,7 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  viewReport: string;
   reports: string;
   reportsRowSub: string;
   reportsSub: string;
@@ -446,14 +447,15 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  viewReport: 'View',
   reports: 'Monthly Reports',
   reportsRowSub: 'Income and expenses for the accountant',
-  reportsSub: 'Read live from iCount. Download or share each report as an Excel file.',
+  reportsSub: 'Read live from iCount. View each report as a spreadsheet, or share it as an Excel file (save to Files, WhatsApp, email…).',
   reportsHint: 'Includes everything in iCount for that month, also documents and expenses entered directly in iCount. Tap an income document to open it.',
   incomeReport: 'Income',
   expensesReport: 'Expenses',
   reportSummary: (count, total) => `${count} ${count === 1 ? 'item' : 'items'} · ${total}`,
-  downloadShare: 'Download / Share',
+  downloadShare: 'Share',
   noIncome: 'No income documents this month',
   docCancelled: 'Cancelled',
   docCancellation: 'Cancellation document',

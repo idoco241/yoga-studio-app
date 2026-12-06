@@ -2,6 +2,7 @@
 // talks to iCount for the app.
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { supabase } from './supabase';
 
 export interface Expense {
@@ -108,42 +109,53 @@ export async function createExpense(e: NewExpense): Promise<void> {
   });
 }
 
-async function fileToBase64(uri: string): Promise<string> {
-  const blob = await (await fetch(uri)).blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
+/** Reads a local file natively (no huge string crossing the JS bridge from the picker). */
+async function readLocalFile(uri: string): Promise<{ base64: string; size: number }> {
+  const f = new File(uri);
+  const size = f.size ?? 0;
+  if (size > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
+  return { base64: await f.base64(), size };
 }
 
 export class AttachmentTooLarge extends Error {}
+export class CameraPermissionDenied extends Error {}
 
 /**
  * Camera photo, gallery photo or PDF of a receipt, as base64.
  * Null when cancelled or not allowed; throws AttachmentTooLarge over the limit.
  */
+// One picker at a time: a second tap while the camera opens can leave it stuck
+let picking = false;
+
 export async function pickReceipt(source: 'camera' | 'gallery' | 'pdf'): Promise<ReceiptImage | null> {
-  if (source === 'pdf') {
-    const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
-    const doc = res.canceled ? null : res.assets[0];
-    if (!doc) return null;
-    if (doc.size && doc.size > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
-    return { base64: await fileToBase64(doc.uri), mimeType: 'application/pdf', uri: doc.uri, kind: 'pdf', name: doc.name };
+  if (picking) return null;
+  picking = true;
+  try {
+    if (source === 'pdf') {
+      const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+      const doc = res.canceled ? null : res.assets[0];
+      if (!doc) return null;
+      if (doc.size && doc.size > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
+      const { base64 } = await readLocalFile(doc.uri);
+      return { base64, mimeType: 'application/pdf', uri: doc.uri, kind: 'pdf', name: doc.name };
+    }
+    // No base64 from the picker: on a full-size camera photo it freezes the
+    // camera screen while the picture is encoded. The file is read afterwards.
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.5, exif: false };
+    if (source === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) throw new CameraPermissionDenied();
+    }
+    const result = source === 'camera'
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset?.uri) return null;
+    const { base64 } = await readLocalFile(asset.uri);
+    return { base64, mimeType: asset.mimeType ?? 'image/jpeg', uri: asset.uri, kind: 'image', name: asset.fileName ?? undefined };
+  } finally {
+    picking = false;
   }
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, base64: true };
-  if (source === 'camera') {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return null;
-  }
-  const result = source === 'camera'
-    ? await ImagePicker.launchCameraAsync(options)
-    : await ImagePicker.launchImageLibraryAsync(options);
-  const asset = result.canceled ? null : result.assets[0];
-  if (!asset?.base64) return null;
-  if (asset.base64.length * 0.75 > MAX_ATTACHMENT_BYTES) throw new AttachmentTooLarge();
-  return { base64: asset.base64, mimeType: asset.mimeType ?? 'image/jpeg', uri: asset.uri, kind: 'image', name: asset.fileName ?? undefined };
 }
 
 /** 'YYYY-MM' for a date, in local time. */

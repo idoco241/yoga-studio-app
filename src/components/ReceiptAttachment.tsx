@@ -1,9 +1,9 @@
-import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Linking, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { Icon } from './Icon';
 import { colors, spacing, fontSize, fonts, radii } from '../theme';
 import type { Translations } from '../i18n';
-import { AttachmentTooLarge, pickReceipt, type ReceiptImage } from '../lib/expenses';
+import { AttachmentTooLarge, CameraPermissionDenied, pickReceipt, type ReceiptImage } from '../lib/expenses';
 
 /**
  * Asks where the receipt comes from — camera, photo library or a PDF file —
@@ -11,20 +11,32 @@ import { AttachmentTooLarge, pickReceipt, type ReceiptImage } from '../lib/expen
  */
 export function chooseReceipt(t: Translations, title: string): Promise<ReceiptImage | null> {
   return new Promise((resolve) => {
+    let done = false;
+    const finish = (v: ReceiptImage | null) => { if (!done) { done = true; resolve(v); } };
     const pick = async (source: 'camera' | 'gallery' | 'pdf') => {
+      // Open the camera only once the menu has fully closed: launching it while
+      // the menu is still animating away can leave the camera screen stuck.
+      await new Promise((r) => setTimeout(r, Platform.OS === 'ios' ? 400 : 150));
       try {
-        resolve(await pickReceipt(source));
+        finish(await pickReceipt(source));
       } catch (e) {
-        Alert.alert(title, e instanceof AttachmentTooLarge ? t.attachmentTooLarge : t.attachmentFailed);
-        resolve(null);
+        if (e instanceof CameraPermissionDenied) {
+          Alert.alert(title, t.cameraPermissionDenied, [
+            { text: t.cancel, style: 'cancel' },
+            { text: t.openSettings, onPress: () => Linking.openSettings() },
+          ]);
+        } else {
+          Alert.alert(title, e instanceof AttachmentTooLarge ? t.attachmentTooLarge : t.attachmentFailed);
+        }
+        finish(null);
       }
     };
     Alert.alert(title, undefined, [
       { text: t.takePhoto, onPress: () => pick('camera') },
       { text: t.chooseFromGallery, onPress: () => pick('gallery') },
       { text: t.choosePdf, onPress: () => pick('pdf') },
-      { text: t.cancel, style: 'cancel', onPress: () => resolve(null) },
-    ], { cancelable: true, onDismiss: () => resolve(null) });
+      { text: t.cancel, style: 'cancel', onPress: () => finish(null) },
+    ], { cancelable: true, onDismiss: () => finish(null) });
   });
 }
 

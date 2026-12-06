@@ -142,6 +142,7 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  cameraPermissionDenied: string;
   supplierDocType: string;
   fillRequired: (fields: string) => string;
   requiredField: string;
@@ -466,6 +467,7 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  cameraPermissionDenied: 'RSYoga has no access to the camera. Allow it in Settings to photograph receipts.',
   supplierDocType: 'Supplier document type',
   fillRequired: (fields) => `Fill in the required fields: ${fields}.`,
   requiredField: 'Required by iCount',

@@ -1,17 +1,18 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Platform, Alert } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import {
-  SubScreen, PillButton, ReceiptAttachment, SupplierPicker, FieldLabel, RequiredSummary, missingInput, type Supplier,
+  SubScreen, PillButton, ReceiptAttachment, SupplierPicker, FieldLabel, RequiredSummary, missingInput, chooseReceipt,
+  type Supplier,
 } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import {
-  createExpense, dayKey, fetchExpenseOptions,
-  type ExpenseOptions, type ReceiptImage, type ScannedReceipt,
+  createExpense, dayKey, fetchExpenseOptions, scanReceipt,
+  type ExpenseOptions, type ReceiptImage,
 } from '@/src/lib/expenses';
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
@@ -29,36 +30,34 @@ function parseDay(s: string | null): Date | null {
 }
 
 /**
- * Owner enters an expense by hand, or reviews a scanned receipt.
- * Scan mode (scan param): the form starts with what iCount's OCR read. Nothing
- * exists in iCount until Save; leaving the screen keeps nothing.
+ * Owner records an expense: typed by hand, or filled in by scanning the
+ * receipt (iCount's OCR only reads it). Nothing exists in iCount until Save.
  */
 export default function NewExpenseScreen() {
   const router = useRouter();
   const { t } = useLocale();
-  const params = useLocalSearchParams<{ scan?: string; fileUri?: string; fileKind?: string }>();
-  const scan = useMemo<ScannedReceipt | null>(() => {
-    try { return params.scan ? JSON.parse(params.scan) : null; } catch { return null; }
-  }, [params.scan]);
   const [options, setOptions] = useState<ExpenseOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const [supplier, setSupplier] = useState<Supplier | null>(null);
-  const [typeId, setTypeId] = useState<number | null>(scan?.expenseTypeId ?? null);
-  const [doctype, setDoctype] = useState<string | null>(scan?.doctype ?? null);
-  const [docnum, setDocnum] = useState(scan?.docnum ?? '');
-  const [total, setTotal] = useState(scan?.total ? String(scan.total) : '');
+  const [typeId, setTypeId] = useState<number | null>(null);
+  const [doctype, setDoctype] = useState<string | null>(null);
+  const [docnum, setDocnum] = useState('');
+  const [total, setTotal] = useState('');
   const [noVat, setNoVat] = useState(false);
   const [paid, setPaid] = useState(true);
   const [supplierExempt, setSupplierExempt] = useState(false);
-  const [date, setDate] = useState(() => parseDay(scan?.date ?? null) ?? new Date());
+  const [date, setDate] = useState(new Date());
   const [showDate, setShowDate] = useState(false);
   const [image, setImage] = useState<ReceiptImage | null>(null);
+  // A receipt read by iCount: its file is attached on save (instead of image)
+  const [scanned, setScanned] = useState<{ fileId: number; uri: string; kind: string; read: boolean } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [supplierText, setSupplierText] = useState<string | undefined>(undefined);  // name read, not in the list
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);   // Save pressed once: show what is missing
 
-  const scanSupplierId = scan?.supplierId ?? null;
   // Reload on every visit so type changes (here or in iCount) show up
   useFocusEffect(useCallback(() => {
     fetchExpenseOptions()
@@ -67,14 +66,34 @@ export default function NewExpenseScreen() {
         setTypeId((cur) => (cur !== null && o.types.some((ty) => ty.id === cur) ? cur : null));
         // A supplier renamed or deleted on the Suppliers screen
         setSupplier((cur) => (cur ? o.suppliers.find((x) => x.id === cur.id) ?? null : cur));
-        // Scan: select the supplier iCount recognised, if it is in the list
-        if (scanSupplierId) {
-          const s = o.suppliers.find((x) => x.id === scanSupplierId);
-          if (s) setSupplier((cur) => cur ?? s);
-        }
       })
       .catch(() => setLoadError(true));
-  }, [scanSupplierId]));
+  }, []));
+
+  // Reads the receipt with iCount and fills the form. Saves nothing.
+  async function scan() {
+    const file = await chooseReceipt(t, t.scanReceipt);
+    if (!file) return;
+    setScanning(true);
+    try {
+      const r = await scanReceipt(file);
+      const known = r.supplierId ? options?.suppliers.find((x) => x.id === r.supplierId) : undefined;
+      if (known) { setSupplier(known); setSupplierText(undefined); }
+      else if (r.supplierName) { setSupplier(null); setSupplierText(r.supplierName); }
+      if (r.expenseTypeId && options?.types.some((ty) => ty.id === r.expenseTypeId)) setTypeId(r.expenseTypeId);
+      if (r.doctype) setDoctype(r.doctype);
+      if (r.docnum) setDocnum(r.docnum);
+      if (r.total) setTotal(String(r.total));
+      const day = parseDay(r.date);
+      if (day) setDate(day);
+      setImage(null);
+      setScanned({ fileId: r.fileId, uri: file.uri, kind: file.kind, read: r.read });
+    } catch {
+      Alert.alert(t.scanReceipt, t.expenseSaveFailed);
+    } finally {
+      setScanning(false);
+    }
+  }
 
   // The fields iCount requires to create an expense (expense/create)
   const amount = Number(total.replace(',', '.'));
@@ -112,8 +131,8 @@ export default function NewExpenseScreen() {
       supplierExempt: doctype === 'receipt' && supplierExempt,
     };
     try {
-      await createExpense(scan
-        ? { ...values, fileId: scan.fileId }
+      await createExpense(scanned
+        ? { ...values, fileId: scanned.fileId }
         : { ...values, image: image ?? undefined });
       router.back();
     } catch {
@@ -123,14 +142,7 @@ export default function NewExpenseScreen() {
     }
   }
 
-  function discard() {
-    Alert.alert(t.discardScanTitle, t.discardScanBody, [
-      { text: t.cancel, style: 'cancel' },
-      { text: t.discard, style: 'destructive', onPress: () => router.back() },
-    ]);
-  }
-
-  const title = scan ? t.reviewScan : t.newExpense;
+  const title = t.newExpense;
 
   if (!options) {
     return (
@@ -144,17 +156,24 @@ export default function NewExpenseScreen() {
 
   return (
     <SubScreen title={title}>
-      {scan && (
+      {scanned ? (
         <View style={styles.scanCard}>
-          {params.fileKind === 'pdf' || !params.fileUri ? (
+          {scanned.kind === 'pdf' ? (
             <View style={[styles.scanThumb, styles.scanPdf]}>
               <Ionicons name="document-text-outline" size={28} color={colors.primary} />
             </View>
           ) : (
-            <Image source={{ uri: params.fileUri }} style={styles.scanThumb} contentFit="cover" />
+            <Image source={{ uri: scanned.uri }} style={styles.scanThumb} contentFit="cover" />
           )}
-          <Text style={styles.scanText}>{scan.read ? t.scanReviewHint : t.scanUnreadHint}</Text>
+          <View style={styles.scanBody}>
+            <Text style={styles.scanText}>{scanned.read ? t.scanReviewHint : t.scanUnreadHint}</Text>
+            <TouchableOpacity onPress={() => setScanned(null)} hitSlop={8}>
+              <Text style={styles.removeText}>{t.remove}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+      ) : (
+        <PillButton variant="outline" onPress={scan} loading={scanning} fullWidth>{t.scanReceipt}</PillButton>
       )}
 
       <View style={[styles.labelRow, styles.labelRowFirst]}>
@@ -165,12 +184,12 @@ export default function NewExpenseScreen() {
       </View>
       <SupplierPicker
         // Remount when the selection (or its name) changes, so the box shows it
-        key={supplier ? `${supplier.id}:${supplier.name}` : 'none'}
+        key={supplier ? `${supplier.id}:${supplier.name}` : `none:${supplierText ?? ''}`}
         suppliers={options.suppliers}
         value={supplier}
         onChange={setSupplier}
         onAdded={(added) => setOptions((o) => (o ? { ...o, suppliers: [...o.suppliers, added] } : o))}
-        initialText={scan && !scan.supplierId ? scan.supplierName ?? undefined : undefined}
+        initialText={supplierText}
         t={t}
       />
 
@@ -249,7 +268,7 @@ export default function NewExpenseScreen() {
         <Switch value={paid} onValueChange={setPaid} trackColor={{ true: colors.primary }} />
       </View>
 
-      {!scan && (
+      {!scanned && (
         <>
           <Text style={styles.label}>{t.receiptPhoto}</Text>
           <ReceiptAttachment value={image} onChange={setImage} t={t} />
@@ -259,11 +278,6 @@ export default function NewExpenseScreen() {
       <RequiredSummary missing={missingNames} show={tried} t={t} />
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.saveExpense}</PillButton>
-      {scan && (
-        <TouchableOpacity onPress={discard} style={styles.discardBtn} disabled={saving}>
-          <Text style={styles.discardText}>{t.discardScan}</Text>
-        </TouchableOpacity>
-      )}
     </SubScreen>
   );
 }
@@ -280,9 +294,9 @@ const styles = StyleSheet.create({
   },
   scanThumb: { width: 60, height: 80, borderRadius: radii.sm, backgroundColor: colors.muted },
   scanPdf: { alignItems: 'center', justifyContent: 'center' },
-  scanText: { flex: 1, fontSize: fontSize.sm, color: colors.fg, lineHeight: 20 },
-  discardBtn: { alignItems: 'center', paddingVertical: spacing[4] },
-  discardText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.destructive },
+  scanBody: { flex: 1, gap: spacing[2] },
+  scanText: { fontSize: fontSize.sm, color: colors.fg, lineHeight: 20 },
+  removeText: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.destructive },
   label: { fontFamily: fonts.sansMd, fontSize: fontSize.sm, color: colors.fg, marginBottom: spacing[2], marginTop: spacing[4] },
   input: {
     backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,

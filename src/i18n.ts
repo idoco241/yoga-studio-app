@@ -142,6 +142,39 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  expenses: string;
+  expensesSub: string;
+  expensesRowSub: string;
+  scanReceipt: string;
+  enterManually: string;
+  takePhoto: string;
+  chooseFromGallery: string;
+  receiptScanned: string;
+  receiptScannedBody: string;
+  expenseSaveFailed: string;
+  expensesLoadFailed: string;
+  noExpenses: string;
+  expenseProcessing: string;
+  expenseDraft: string;
+  monthTotal: string;
+  newExpense: string;
+  supplier: string;
+  supplierPlaceholder: string;
+  newSupplierHint: string;
+  expenseType: string;
+  amountInclVat: string;
+  noVatOnExpense: string;
+  supplierDocument: string;
+  documentNumber: string;
+  date: string;
+  expensePaid: string;
+  receiptPhoto: string;
+  attachReceipt: string;
+  remove: string;
+  saveExpense: string;
+  expenseNeedSupplier: string;
+  expenseNeedType: string;
+  expenseNeedAmount: string;
   purchases: string;
   receipt: string;
   howToGetPassBody: (name: string) => string;
@@ -345,6 +378,39 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  expenses: 'Expenses',
+  expensesSub: 'Saved in iCount. Expenses added directly in iCount appear here too, and all of them go into the monthly report to the accountant.',
+  expensesRowSub: 'Scan receipts and track this month’s expenses',
+  scanReceipt: 'Scan Receipt',
+  enterManually: 'Enter Manually',
+  takePhoto: 'Take Photo',
+  chooseFromGallery: 'Choose from Gallery',
+  receiptScanned: 'Receipt sent',
+  receiptScannedBody: 'iCount is reading the receipt. It appears in the list once processed; check the details in iCount.',
+  expenseSaveFailed: 'Could not save the expense. Please try again.',
+  expensesLoadFailed: 'Could not load expenses from iCount.',
+  noExpenses: 'No expenses this month',
+  expenseProcessing: 'Processing…',
+  expenseDraft: 'Draft',
+  monthTotal: 'Month total',
+  newExpense: 'New Expense',
+  supplier: 'Supplier',
+  supplierPlaceholder: 'Business name',
+  newSupplierHint: 'A new supplier will be added in iCount.',
+  expenseType: 'Expense type',
+  amountInclVat: 'Amount (incl. VAT)',
+  noVatOnExpense: 'No VAT on this expense',
+  supplierDocument: 'Supplier document',
+  documentNumber: 'Document number',
+  date: 'Date',
+  expensePaid: 'Already paid',
+  receiptPhoto: 'Receipt photo (optional)',
+  attachReceipt: 'Attach Receipt',
+  remove: 'Remove',
+  saveExpense: 'Save Expense',
+  expenseNeedSupplier: 'Enter the supplier.',
+  expenseNeedType: 'Choose an expense type.',
+  expenseNeedAmount: 'Enter the amount.',
   purchases: 'Purchases',
   receipt: 'Receipt',
   howToGetPassBody: (name) => `Pay at the studio or contact ${name}, and the pass will be added to your account.`,

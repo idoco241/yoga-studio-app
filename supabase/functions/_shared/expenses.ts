@@ -51,11 +51,15 @@ async function expenseFields(input: any) {
   if (!supplierId) throw new Error('missing_supplier');
   const total = Number(input.total);
   if (!(total > 0)) throw new Error('missing_sum');
+  // iCount requires these too (expense/create)
+  if (!(Number(input.expenseTypeId) > 0)) throw new Error('missing_expense_type_id');
+  if (!String(input.doctype ?? '').trim()) throw new Error('missing_expense_doctype');
+  if (!String(input.docnum ?? '').trim()) throw new Error('missing_expense_docnum');
   return {
     supplier_id: supplierId,
     expense_type_id: Number(input.expenseTypeId),
-    expense_doctype: input.doctype || undefined,
-    expense_docnum: input.docnum || undefined,
+    expense_doctype: String(input.doctype).trim(),
+    expense_docnum: String(input.docnum).trim(),
     expense_sum: total,
     manual_no_vat: input.noVat === true,
     invoice_date: input.date,

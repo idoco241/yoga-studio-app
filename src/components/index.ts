@@ -13,3 +13,4 @@ export { ReceiptAttachment, chooseReceipt } from './ReceiptAttachment';
 export { SupplierPicker, type Supplier } from './SupplierPicker';
 export { NewSupplierModal } from './NewSupplierModal';
 export { EditableRow } from './EditableRow';
+export { FieldLabel, RequiredSummary, missingInput } from './RequiredField';

@@ -142,6 +142,9 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  supplierDocType: string;
+  fillRequired: (fields: string) => string;
+  requiredField: string;
   suppliers: string;
   suppliersHint: string;
   searchSuppliers: string;
@@ -463,6 +466,9 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  supplierDocType: 'Supplier document type',
+  fillRequired: (fields) => `Fill in the required fields: ${fields}.`,
+  requiredField: 'Required by iCount',
   suppliers: 'Suppliers',
   suppliersHint: 'Suppliers are kept in iCount. Changes here are made in iCount, and suppliers added there appear here.',
   searchSuppliers: 'Search suppliers',

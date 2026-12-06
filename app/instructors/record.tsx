@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { SubScreen, PillButton, ReceiptAttachment } from '@/src/components';
+import { SubScreen, PillButton, ReceiptAttachment, FieldLabel, RequiredSummary, missingInput } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import { fetchExpenseOptions, type ExpenseOptions, type ReceiptImage } from '@/src/lib/expenses';
@@ -40,6 +40,7 @@ export default function RecordPaymentScreen() {
   const [image, setImage] = useState<ReceiptImage | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);   // Save pressed once: show what is missing
 
   // Reload on every visit so type changes (here or in iCount) show up
   const loadOptions = useCallback(() => {
@@ -62,11 +63,20 @@ export default function RecordPaymentScreen() {
     if (next) setNoVat(next === 'receipt');
   }
 
+  // The fields iCount requires to create the expense
+  const n = Number(amount.replace(',', '.'));
+  const missing = { amount: !(n > 0), doctype: !doctype, docnum: !docnum.trim(), type: typeId === null };
+  const missingNames = [
+    missing.amount && t.amountPaid,
+    missing.doctype && t.instructorDocument,
+    missing.docnum && t.documentNumber,
+    missing.type && t.expenseType,
+  ].filter(Boolean) as string[];
+  const show = (k: keyof typeof missing) => tried && missing[k];
+
   async function save() {
-    const n = Number(amount.replace(',', '.'));
-    if (!(n > 0)) { setError(t.expenseNeedAmount); return; }
-    if (typeId === null) { setError(t.expenseNeedType); return; }
-    if (!doctype || !docnum.trim()) { setError(t.instructorDocNeeded); return; }
+    setTried(true);
+    if (missingNames.length > 0 || !doctype || typeId === null) { setError(null); return; }
     setError(null);
     setSaving(true);
     try {
@@ -100,9 +110,9 @@ export default function RecordPaymentScreen() {
       <Text style={styles.sub}>{name} · {monthLabel}</Text>
       {Number(due) > 0 && <Text style={styles.due}>{t.amountDue}: {money(Number(due))}</Text>}
 
-      <Text style={styles.label}>{t.amountPaid}</Text>
+      <FieldLabel text={t.amountPaid} required missing={show('amount')} />
       <TextInput
-        style={styles.input}
+        style={[styles.input, show('amount') && missingInput]}
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
@@ -110,7 +120,7 @@ export default function RecordPaymentScreen() {
         placeholderTextColor={colors.fgMuted}
       />
 
-      <Text style={styles.label}>{t.instructorDocument}</Text>
+      <FieldLabel text={t.instructorDocument} required missing={show('doctype')} />
       <View style={styles.chips}>
         {options.doctypes
           .filter((d) => ['invoice', 'invrec', 'receipt'].includes(d.doctype))
@@ -118,8 +128,9 @@ export default function RecordPaymentScreen() {
             <Chip key={d.doctype} label={d.title} active={doctype === d.doctype} onPress={() => chooseDoctype(d.doctype)} />
           ))}
       </View>
+      <FieldLabel text={t.documentNumber} required missing={show('docnum')} />
       <TextInput
-        style={[styles.input, styles.gapTop]}
+        style={[styles.input, show('docnum') && missingInput]}
         value={docnum}
         onChangeText={setDocnum}
         placeholder={t.documentNumber}
@@ -131,7 +142,7 @@ export default function RecordPaymentScreen() {
       </View>
 
       <View style={styles.labelRow}>
-        <Text style={[styles.label, styles.labelInRow]}>{t.expenseType}</Text>
+        <FieldLabel text={t.expenseType} required missing={show('type')} style={styles.labelInRow} />
         <TouchableOpacity onPress={() => router.push('/expenses/types' as any)} hitSlop={8}>
           <Text style={styles.editLink}>{t.editPresets}</Text>
         </TouchableOpacity>
@@ -148,6 +159,7 @@ export default function RecordPaymentScreen() {
       <Text style={styles.label}>{t.receiptPhoto}</Text>
       <ReceiptAttachment value={image} onChange={setImage} t={t} />
 
+      <RequiredSummary missing={missingNames} show={tried} t={t} />
       {error && <Text style={styles.errorText}>{error}</Text>}
       <PillButton onPress={save} loading={saving} fullWidth style={styles.save}>{t.recordPayment}</PillButton>
       <Text style={styles.hint}>{t.recordPaymentHint}</Text>

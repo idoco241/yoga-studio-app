@@ -96,7 +96,8 @@ Deno.serve(async (req) => {
       page_lang: lang,
       success_url: `${base}&result=success`,
       failure_url: `${base}&result=failure`,
-      cancel_url: `${base}&result=cancel`,
+      // No cancel_url: it adds a "חזרה" link that cancels the sale on a
+      // stray tap. The app's X closes the page instead.
       ipn_url: ipnUrl,
     });
 

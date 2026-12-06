@@ -37,6 +37,13 @@ function prefillScript(raw: string | undefined): string {
 })(); true;`;
 }
 
+/** Hides iCount's step bar ("חזרה > פרטי הלקוח > תשלום"); the app's X is the way out. */
+const HIDE_STEPS_SCRIPT = `(function () {
+  var css = document.createElement('style');
+  css.textContent = '#box-steps { display: none !important; }';
+  (document.head || document.documentElement).appendChild(css);
+})(); true;`;
+
 const POLL_MS = 2000;
 const POLL_TIMEOUT_MS = 60000;
 
@@ -93,7 +100,8 @@ export default function CheckoutScreen() {
           style={styles.flex}
           onShouldStartLoadWithRequest={onNavigate}
           onLoadEnd={() => setLoading(false)}
-          injectedJavaScript={prefillScript(prefill)}
+          injectedJavaScriptBeforeContentLoaded={HIDE_STEPS_SCRIPT}
+          injectedJavaScript={HIDE_STEPS_SCRIPT + prefillScript(prefill)}
           startInLoadingState
         />
         {loading && (

@@ -9,7 +9,7 @@
 //                               it in instructor_payouts (one per instructor/month)
 import { icount } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
-import { createExpense, values } from '../_shared/expenses.ts';
+import { createExpense, listOrEmpty } from '../_shared/expenses.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 async function ensureSupplier(admin: SupabaseClient, instructorId: string): Promise<{ supplierId: number; name: string }> {
@@ -25,12 +25,12 @@ async function ensureSupplier(admin: SupabaseClient, instructorId: string): Prom
   // Reuse an existing supplier card with the same email or name, else add one.
   let supplierId = 0;
   if (email) {
-    const byEmail = await icount('supplier', 'get_list', { email, list_type: 'array', detail_level: 1 });
-    supplierId = Number(values(byEmail.suppliers)[0]?.supplier_id ?? 0);
+    const byEmail = await listOrEmpty('supplier', 'get_list', { email, list_type: 'array', detail_level: 1 }, 'suppliers');
+    supplierId = Number(byEmail[0]?.supplier_id ?? 0);
   }
   if (!supplierId && name) {
-    const byName = await icount('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 });
-    supplierId = Number(values(byName.suppliers).find((s) => String(s.supplier_name).trim() === name)?.supplier_id ?? 0);
+    const byName = await listOrEmpty('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 }, 'suppliers');
+    supplierId = Number(byName.find((s) => String(s.supplier_name).trim() === name)?.supplier_id ?? 0);
   }
   if (!supplierId) {
     const added = await icount('supplier', 'add', {

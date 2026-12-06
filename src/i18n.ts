@@ -142,6 +142,19 @@ export interface Translations {
   checkoutCancelled: string;
   checkoutCancelledBody: string;
   done: string;
+  newSupplierTitle: string;
+  supplierNameLabel: string;
+  supplierVatLabel: string;
+  supplierEmailLabel: string;
+  optional: string;
+  supplierNameRequired: string;
+  supplierVatInvalid: string;
+  supplierEmailInvalid: string;
+  supplierVatDuplicate: string;
+  supplierAlreadyExists: (name: string) => string;
+  supplierAddFailed: string;
+  noSuppliers: string;
+  addSupplierNamed: (name: string) => string;
   choosePdf: string;
   attachmentTooLarge: string;
   attachmentFailed: string;
@@ -419,6 +432,19 @@ export const translations: Translations = {
   checkoutCancelled: 'Payment cancelled',
   checkoutCancelledBody: 'You were not charged.',
   done: 'Done',
+  newSupplierTitle: 'New Supplier',
+  supplierNameLabel: 'Supplier name',
+  supplierVatLabel: 'ID / business number (ת.ז./ע.מ./ח.פ.)',
+  supplierEmailLabel: 'Email',
+  optional: 'Optional',
+  supplierNameRequired: 'Enter the supplier name.',
+  supplierVatInvalid: 'That ID / business number is not valid.',
+  supplierEmailInvalid: 'That email address is not valid.',
+  supplierVatDuplicate: 'iCount already has a supplier with that ID / business number.',
+  supplierAlreadyExists: (name) => `"${name}" is already a supplier in iCount, so it was selected.`,
+  supplierAddFailed: 'Could not add the supplier in iCount.',
+  noSuppliers: 'No suppliers in iCount yet. Type a name to add one.',
+  addSupplierNamed: (name) => `Add new supplier "${name}"`,
   choosePdf: 'PDF file',
   attachmentTooLarge: 'That file is too large. Attach a file under 5 MB.',
   attachmentFailed: 'Could not attach that file.',
@@ -477,7 +503,7 @@ export const translations: Translations = {
   monthTotal: 'Month total',
   newExpense: 'New Expense',
   supplier: 'Supplier',
-  supplierPlaceholder: 'Business name',
+  supplierPlaceholder: 'Search or type a business name',
   newSupplierHint: 'A new supplier will be added in iCount.',
   expenseType: 'Expense type',
   amountInclVat: 'Amount (incl. VAT)',
@@ -490,7 +516,7 @@ export const translations: Translations = {
   attachReceipt: 'Attach Photo or PDF',
   remove: 'Remove',
   saveExpense: 'Save Expense',
-  expenseNeedSupplier: 'Enter the supplier.',
+  expenseNeedSupplier: 'Choose a supplier from the list, or add a new one.',
   expenseNeedType: 'Choose an expense type.',
   expenseNeedAmount: 'Enter the amount.',
   purchases: 'Purchases',

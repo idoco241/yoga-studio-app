@@ -58,6 +58,18 @@ export const fetchExpenseOptions = () => call<ExpenseOptions>({ action: 'options
 
 // Expense types live in iCount; these change them there.
 export const addExpenseType = (name: string) => call({ action: 'type_add', name });
+
+/** Thrown when a supplier with that name already exists in iCount. */
+export class SupplierExists extends Error {
+  constructor(public supplier: { id: number; name: string }) { super('supplier_exists'); }
+}
+
+/** Adds a supplier in iCount; throws SupplierExists if the name is taken. */
+export async function addSupplier(s: { name: string; vatId?: string; email?: string }): Promise<{ id: number; name: string }> {
+  const res = await call<{ id: number; name: string; existed?: boolean }>({ action: 'supplier_add', ...s });
+  if (res.existed) throw new SupplierExists({ id: res.id, name: res.name });
+  return { id: res.id, name: res.name };
+}
 export const renameExpenseType = (id: number, name: string) => call({ action: 'type_rename', id, name });
 export const deleteExpenseType = (id: number) => call({ action: 'type_delete', id });
 

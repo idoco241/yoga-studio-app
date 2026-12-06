@@ -24,9 +24,21 @@ export function values(obj: any): any[] {
   return Array.isArray(obj) ? obj : Object.values(obj);
 }
 
+/** iCount reports an empty search as an error; treat it as an empty list. */
+// deno-lint-ignore no-explicit-any
+export async function listOrEmpty(module: string, method: string, body: Record<string, unknown>, key: string): Promise<any[]> {
+  try {
+    return values((await icount(module, method, body))[key]);
+  } catch (e) {
+    if (/no_results|not_found/.test(String((e as Error).message))) return [];
+    throw e;
+  }
+}
+
 export async function findOrAddSupplier(name: string): Promise<number> {
-  const list = await icount('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 });
-  const match = values(list.suppliers).find((s) => String(s.supplier_name).trim() === name);
+  if (!name) throw new Error('missing_supplier_name');
+  const list = await listOrEmpty('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 }, 'suppliers');
+  const match = list.find((s) => String(s.supplier_name).trim().toLowerCase() === name.toLowerCase());
   if (match) return Number(match.supplier_id);
   const added = await icount('supplier', 'add', { supplier_name: name });
   return Number(added.supplier_id);

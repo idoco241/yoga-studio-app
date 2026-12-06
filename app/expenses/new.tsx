@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Switch, Platform } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { SubScreen, PillButton, ReceiptAttachment } from '@/src/components';
+import { SubScreen, PillButton, ReceiptAttachment, SupplierPicker, type Supplier } from '@/src/components';
 import { colors, spacing, fontSize, fonts, radii } from '@/src/theme';
 import { useLocale } from '@/src/i18n';
 import {
@@ -25,8 +25,7 @@ export default function NewExpenseScreen() {
   const [options, setOptions] = useState<ExpenseOptions | null>(null);
   const [loadError, setLoadError] = useState(false);
 
-  const [supplierName, setSupplierName] = useState('');
-  const [supplierId, setSupplierId] = useState<number | null>(null);
+  const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [typeId, setTypeId] = useState<number | null>(null);
   const [doctype, setDoctype] = useState<string | null>(null);
   const [docnum, setDocnum] = useState('');
@@ -49,21 +48,17 @@ export default function NewExpenseScreen() {
       .catch(() => setLoadError(true));
   }, []));
 
-  const query = supplierName.trim().toLowerCase();
-  const suggestions = (options?.suppliers ?? [])
-    .filter((s) => supplierId === null && query.length > 0 && s.name.toLowerCase().includes(query))
-    .slice(0, 6);
 
   async function save() {
     const amount = Number(total.replace(',', '.'));
-    if (!supplierName.trim()) { setError(t.expenseNeedSupplier); return; }
+    if (!supplier) { setError(t.expenseNeedSupplier); return; }
     if (typeId === null) { setError(t.expenseNeedType); return; }
     if (!(amount > 0)) { setError(t.expenseNeedAmount); return; }
     setError(null);
     setSaving(true);
     try {
       await createExpense({
-        ...(supplierId ? { supplierId } : { supplierName: supplierName.trim() }),
+        supplierId: supplier.id,
         expenseTypeId: typeId,
         doctype: doctype ?? undefined,
         docnum: docnum.trim() || undefined,
@@ -94,23 +89,13 @@ export default function NewExpenseScreen() {
   return (
     <SubScreen title={t.newExpense}>
       <Text style={styles.label}>{t.supplier}</Text>
-      <TextInput
-        style={styles.input}
-        value={supplierName}
-        onChangeText={(v) => { setSupplierName(v); setSupplierId(null); }}
-        placeholder={t.supplierPlaceholder}
-        placeholderTextColor={colors.fgMuted}
+      <SupplierPicker
+        suppliers={options.suppliers}
+        value={supplier}
+        onChange={setSupplier}
+        onAdded={(added) => setOptions((o) => (o ? { ...o, suppliers: [...o.suppliers, added] } : o))}
+        t={t}
       />
-      {suggestions.length > 0 && (
-        <View style={styles.chips}>
-          {suggestions.map((s) => (
-            <Chip key={s.id} label={s.name} active={false} onPress={() => { setSupplierName(s.name); setSupplierId(s.id); }} />
-          ))}
-        </View>
-      )}
-      {supplierName.trim() !== '' && supplierId === null && suggestions.length === 0 && (
-        <Text style={styles.hint}>{t.newSupplierHint}</Text>
-      )}
 
       <View style={styles.labelRow}>
         <Text style={[styles.label, styles.labelInRow]}>{t.expenseType}</Text>

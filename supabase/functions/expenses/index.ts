@@ -6,6 +6,8 @@
 //                          including ones entered directly in iCount
 //   scan   { image }     → iCount reads the receipt (photo or PDF) and creates the expense
 //   create { ... }       → expense typed by hand (optional photo or PDF attached)
+//   supplier_add { name, vatId?, email? } → new supplier in iCount
+//                             (existed: true + the existing one if the name is taken)
 //   type_add    { name }      → new expense type in iCount
 //   type_rename { id, name }  → rename an expense type in iCount
 //   type_delete { id }        → delete an expense type in iCount (iCount refuses
@@ -14,7 +16,21 @@
 // image = { base64, mimeType } — image/* or application/pdf
 import { icount, icountUpload } from '../_shared/icount.ts';
 import { adminClient, corsHeaders, getCaller, json } from '../_shared/auth.ts';
-import { createExpense, monthRange, toBlob, values } from '../_shared/expenses.ts';
+import { createExpense, listOrEmpty, monthRange, toBlob, values } from '../_shared/expenses.ts';
+
+/** Every supplier in iCount (the list is paged). */
+async function allSuppliers(): Promise<{ id: number; name: string }[]> {
+  const PAGE = 500;
+  const out: { id: number; name: string }[] = [];
+  for (let offset = 0; offset < 20 * PAGE; offset += PAGE) {
+    const page = await listOrEmpty('supplier', 'get_list', {
+      list_type: 'array', detail_level: 0, sort_field: 'supplier_name', offset, limit: PAGE,
+    }, 'suppliers');
+    for (const s of page) out.push({ id: Number(s.supplier_id), name: String(s.supplier_name ?? '') });
+    if (page.length < PAGE) break;
+  }
+  return out.filter((s) => s.id && s.name.trim());
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -34,13 +50,13 @@ Deno.serve(async (req) => {
         const [types, doctypes, suppliers] = await Promise.all([
           icount('expense_type', 'get_list', { list_type: 'array' }),
           icount('expense', 'doctypes', { list_type: 'array' }),
-          icount('supplier', 'get_list', { list_type: 'array', detail_level: 0, sort_field: 'supplier_name' }),
+          allSuppliers(),
         ]);
         return json({
           types: values(types.expense_types).map((t) => ({ id: Number(t.expense_type_id), name: t.expense_type_name })),
           doctypes: values(doctypes.expense_doctypes).map((d) =>
             typeof d === 'string' ? { doctype: d, title: d } : { doctype: d.doctype, title: d.title }),
-          suppliers: values(suppliers.suppliers).map((s) => ({ id: Number(s.supplier_id), name: s.supplier_name })),
+          suppliers,
         });
       }
 
@@ -82,6 +98,23 @@ Deno.serve(async (req) => {
       case 'create': {
         const expenseId = await createExpense(body);
         return json({ expenseId });
+      }
+
+      case 'supplier_add': {
+        const name = String(body.name ?? '').trim();
+        if (!name) return json({ error: 'missing_supplier_name' }, 400);
+        const vatId = String(body.vatId ?? '').replace(/\D/g, '');
+        const email = String(body.email ?? '').trim();
+        // Same name already in iCount: use that one instead of a duplicate
+        const same = (await listOrEmpty('supplier', 'get_list', { supplier_name: name, list_type: 'array', detail_level: 0 }, 'suppliers'))
+          .find((s) => String(s.supplier_name).trim().toLowerCase() === name.toLowerCase());
+        if (same) return json({ id: Number(same.supplier_id), name: String(same.supplier_name), existed: true });
+        const added = await icount('supplier', 'add', {
+          supplier_name: name,
+          ...(vatId ? { vat_id: vatId } : {}),  // as text: keeps leading zeros
+          ...(email ? { email } : {}),
+        });
+        return json({ id: Number(added.supplier_id), name });
       }
 
       // Expense types live in iCount: the app edits them there.

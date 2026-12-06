@@ -65,7 +65,8 @@
           "cameraPermission": "RSYoga uses the camera so the studio owner can photograph expense receipts.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

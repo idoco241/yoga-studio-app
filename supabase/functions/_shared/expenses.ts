@@ -72,53 +72,58 @@ export async function createExpense(input: any): Promise<number> {
   const fields = await expenseFields(input);
   const res = input.image
     ? await icountUpload('expense', 'create', fields, { field: 'scan', ...toBlob(input.image) })
-    : await icount('expense', 'create', fields);
+    : await icount('expense', 'create', {
+      ...fields,
+      // A reviewed scan: attach the file already uploaded to iCount's OCR
+      ...(Number(input.fileId) > 0 ? { file_id: Number(input.fileId) } : {}),
+    });
   return Number(res.expense_id);
 }
 
 
-// ── Scanned receipts: iCount reads the file into a draft expense; the app
-//    shows it for review, then confirms (update + not draft) or discards it.
+// ── Scanned receipts ─────────────────────────────────────────────────────────
+// iCount's OCR service reads the file WITHOUT creating an expense. The app
+// shows the result for review; only Save creates the expense (createExpense
+// with fileId attaches the already-uploaded file).
 
-/** The draft's fields, waiting a little while iCount finishes reading the file. */
-export async function scannedDraft(id: number) {
-  // deno-lint-ignore no-explicit-any
-  let e: any = null;
-  for (let i = 0; i < 8; i++) {
-    e = (await icount('expense', 'info', { expense_id: id })).expense_info ?? {};
-    if (Number(e.supplier_id) > 0 || Number(e.expense_sum) > 0) break;
-    await new Promise((r) => setTimeout(r, 2500));
+/** 'dd/mm/yyyy', 'dd.mm.yy', 'yyyy-mm-dd' … → 'YYYY-MM-DD' (null if unreadable). */
+function isoDate(v: unknown): string | null {
+  const s = String(v ?? '').trim();
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/.exec(s);
+  if (m) {
+    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }
-  const flag = (v: unknown) => v === true || v === 1 || v === '1';
-  return {
-    id,
-    ready: Number(e.supplier_id) > 0 || Number(e.expense_sum) > 0,
-    supplierId: Number(e.supplier_id) || null,
-    expenseTypeId: Number(e.expense_type_id) || null,
-    doctype: e.expense_doctype || null,
-    docnum: e.expense_docnum || '',
-    total: Number(e.expense_sum) || null,
-    noVat: flag(e.manual_no_vat),
-    date: e.invoice_date && e.invoice_date !== '0000-00-00' ? e.invoice_date : null,
-    paid: e.expense_paid == null ? true : flag(e.expense_paid),
-    supplierExempt: flag(e.expense_supplier_exempt),
-    isDraft: flag(e.is_draft),
-  };
+  return null;
 }
 
-/** Saves the reviewed values on the scanned expense and takes it out of draft. */
 // deno-lint-ignore no-explicit-any
-export async function confirmScanned(id: number, input: any): Promise<number> {
-  const fields = await expenseFields(input);
-  await icount('expense', 'update', { expense_id: id, ...fields, is_draft: false });
-  return id;
-}
+const ocrValue = (v: any): string => String((v && typeof v === 'object' ? v.value : v) ?? '').trim();
 
-/** Deletes a scanned expense the owner didn't keep — only while it is still a draft. */
-export async function discardScanned(id: number): Promise<boolean> {
-  const e = (await icount('expense', 'info', { expense_id: id })).expense_info ?? {};
-  const draft = e.is_draft === true || e.is_draft === 1 || e.is_draft === '1';
-  if (!draft) return false;
-  await icount('expense', 'delete', { expense_id: id });
-  return true;
+/** Uploads the receipt to iCount's OCR and returns what it read. Creates nothing. */
+export async function readReceipt(img: Image) {
+  const up = await icountUpload('ocr', 'send_ocr_data', {}, { field: 'file', ...toBlob(img) });
+  const fileId = Number(up.file_id);
+  if (!fileId) throw new Error('ocr_upload_failed');
+  // deno-lint-ignore no-explicit-any
+  let d: any = {};
+  try {
+    d = (await icount('ocr', 'get_ocr_data', { file_id: fileId })).ocr_data ?? {};
+  } catch (e) {
+    console.error('ocr read', e);   // unreadable: the owner fills the form in
+  }
+  const total = Number(ocrValue(d.totals).replace(/[^\d.-]/g, ''));
+  return {
+    fileId,
+    read: Object.keys(d).length > 0,
+    supplierId: Number(d.supplier_id) || null,
+    supplierName: String(d.supplier_name ?? '').trim() || ocrValue(d.names) || null,
+    expenseTypeId: Number(d.expense_type) || null,
+    doctype: String(d.expense_doctype ?? '').trim() || null,
+    docnum: ocrValue(d.docnums),
+    total: total > 0 ? total : null,
+    date: isoDate(ocrValue(d.dates)),
+  };
 }

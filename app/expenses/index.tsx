@@ -39,11 +39,11 @@ export default function ExpensesScreen() {
     if (!image) return;
     setScanning(true);
     try {
-      // iCount reads it into a draft; review and correct it before saving
-      const id = await scanReceipt(image);
+      // iCount only reads it; the expense is created when Save is pressed on review
+      const scan = await scanReceipt(image);
       router.push({
         pathname: '/expenses/new',
-        params: { scanId: String(id), fileUri: image.uri, fileKind: image.kind, fileName: image.name ?? '' },
+        params: { scan: JSON.stringify(scan), fileUri: image.uri, fileKind: image.kind },
       } as any);
     } catch {
       Alert.alert(t.expenses, t.expenseSaveFailed);

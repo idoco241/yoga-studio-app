@@ -24,15 +24,17 @@ function Highlighted({ name, query }: { name: string; query: string }) {
  * Supplier box with a dropdown of iCount's suppliers. Typing filters the list;
  * the last row adds what was typed as a new supplier in iCount and selects it.
  */
-export function SupplierPicker({ suppliers, value, onChange, onAdded, t }: {
+export function SupplierPicker({ suppliers, value, onChange, onAdded, initialText, t }: {
   suppliers: Supplier[];
   value: Supplier | null;
   onChange: (s: Supplier | null) => void;
   /** Called after a new supplier is created, so the caller can reload the list. */
   onAdded?: (s: Supplier) => void;
+  /** Text to start with when nothing is selected (e.g. a name read from a receipt) */
+  initialText?: string;
   t: Translations;
 }) {
-  const [text, setText] = useState(value?.name ?? '');
+  const [text, setText] = useState(value?.name ?? initialText ?? '');
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);  // new-supplier window open
 
